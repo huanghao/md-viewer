@@ -3447,6 +3447,12 @@
       box-shadow: 0 0 0 2px var(--color-accent-a10);
       box-sizing: border-box;
     }
+    .annotation-inline-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 4px;
+    }
     .annotation-thread-line.is-reply {
       color: var(--color-text-secondary);
       padding-left: 10px;

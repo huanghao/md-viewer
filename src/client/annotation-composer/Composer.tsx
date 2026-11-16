@@ -22,7 +22,7 @@ const SAVE_TITLE: Record<ComposerKind, string> = {
 };
 
 const CLOSE_ICON = '<path d="M4.2 4.2L8 8l3.8-3.8 1 1L9 9l3.8 3.8-1 1L8 10l-3.8 3.8-1-1L7 9 3.2 5.2z"/>';
-const CHECK_ICON = '<path d="M6.4 11.2L3.5 8.3l1.1-1.1 1.8 1.8 5-5 1.1 1.1z"/>';
+const SEND_ICON = '<path d="M2 2l12 6-12 6 1.5-5L10 8 3.5 7z"/>';
 
 /**
  * 评论输入浮层（kind=comment）与 Agent 托盘输入浮层（kind=tray）。
@@ -67,14 +67,14 @@ export function Composer({ kind, callbacks }: { kind: ComposerKind; callbacks: C
             />
             <button
               id={ids.save}
-              className="annotation-icon-action resolve"
+              className="annotation-icon-action"
               title={SAVE_TITLE[kind]}
               aria-label={SAVE_TITLE[kind]}
               onClick={(e) => {
                 if (isTray) e.stopPropagation();
                 callbacks.onSave();
               }}
-              dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 16 16" aria-hidden="true">${CHECK_ICON}</svg>` }}
+              dangerouslySetInnerHTML={{ __html: `<svg viewBox="0 0 16 16" aria-hidden="true">${SEND_ICON}</svg>` }}
             />
           </div>
         </div>

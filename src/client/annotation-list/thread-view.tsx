@@ -91,6 +91,7 @@ function ThreadEditInput({ initial, onCommit, onCancel }: ThreadEditInputProps) 
   };
 
   return (
+    <>
     <textarea
       ref={ref}
       className="annotation-thread-edit-input"
@@ -118,6 +119,11 @@ function ThreadEditInput({ initial, onCommit, onCancel }: ThreadEditInputProps) 
         setTimeout(cancel, 150);
       }}
     />
+    <div className="annotation-inline-actions" onMouseDown={(e) => e.preventDefault()}>
+      <button type="button" className="annotation-icon-action" title="取消（Esc）" aria-label="取消" onClick={cancel} dangerouslySetInnerHTML={{ __html: iconSvg('close') }} />
+      <button type="button" className="annotation-icon-action" title="保存（Cmd+Enter）" aria-label="保存" onClick={save} dangerouslySetInnerHTML={{ __html: iconSvg('send') }} />
+    </div>
+    </>
   );
 }
 
@@ -141,6 +147,14 @@ export function ReplyEntry({ entryData, inputData, draft, onDraftChange, onSubmi
     if (ref.current) autoResizeReplyInput(ref.current);
   }, [value]);
 
+  const submit = () => {
+    if (!value.trim()) return;
+    const text = value;
+    setValue('');
+    onDraftChange('');
+    onSubmit(text);
+  };
+
   return (
     <div className="annotation-reply-entry" role="button" tabIndex={0} {...entryData}>
       <textarea
@@ -162,6 +176,11 @@ export function ReplyEntry({ entryData, inputData, draft, onDraftChange, onSubmi
           onSubmit(text);
         }}
       />
+      {value.trim() && (
+        <div className="annotation-inline-actions" onMouseDown={(e) => e.preventDefault()}>
+          <button type="button" className="annotation-icon-action" title="提交回复（Cmd+Enter）" aria-label="提交回复" onClick={submit} dangerouslySetInnerHTML={{ __html: iconSvg('send') }} />
+        </div>
+      )}
     </div>
   );
 }

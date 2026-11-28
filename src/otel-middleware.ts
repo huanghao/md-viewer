@@ -3,11 +3,9 @@ import { SpanStatusCode } from "@opentelemetry/api";
 import { getTracer } from "./otel.ts";
 
 // 长连接不适合按请求生命周期建 span（span 会挂到连接关闭才结束），单独跳过。
-const SKIP_PATHS = new Set(["/api/events", "/otel/v1/traces"]);
-
 export const otelMiddleware: MiddlewareHandler = async (c, next) => {
   const tracer = getTracer();
-  if (!tracer || SKIP_PATHS.has(c.req.path)) {
+  if (!tracer || c.req.path === "/api/events") {
     await next();
     return;
   }

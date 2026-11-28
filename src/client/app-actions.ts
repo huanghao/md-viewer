@@ -1,3 +1,4 @@
+import { scheduleWorkspacePolling } from './workspace-polling';
 import type { FileData } from './types';
 import { state, saveState, addOrUpdateFile } from './state';
 import { renderSidebar, requestSidebarRender } from './ui/sidebar';
@@ -163,30 +164,19 @@ export async function handleRefreshButtonClick(): Promise<void> {
 }
 
 // ── Workspace polling ────────────────────────────────────────────────────────
-export let workspacePollRunning = false;
-let workspacePollTimer: number | null = null;
+let workspacePollingStarted = false;
 
 export function startWorkspacePolling(): void {
-  if (workspacePollTimer !== null) return;
+  if (workspacePollingStarted) return;
+  workspacePollingStarted = true;
 
-  workspacePollTimer = window.setInterval(async () => {
-    if (document.hidden) return;
-    if (workspacePollRunning) return;
+  scheduleWorkspacePolling(async () => {
     if (state.config.sidebarTab === 'list') return;
-
     const toScan = state.config.sidebarTab === 'focus'
       ? state.config.workspaces
       : state.config.workspaces.filter((ws) => ws.isExpanded);
-    if (toScan.length === 0) return;
 
-    // 并发扫描全部工作区，而不是每个 tick 轮转扫一个——daemon 侧现在默认走
-    // force:false（内存命中，开销很低），"扫得更全"不再意味着"扫得更贵"。
-    workspacePollRunning = true;
-    try {
-      // scanWorkspace 写入 state.fileTree 并同步更新 M/蓝点集合，订阅会合并重绘
-      await Promise.allSettled(toScan.map((workspace) => scanWorkspace(workspace.id)));
-    } finally {
-      workspacePollRunning = false;
-    }
-  }, 5000);
+    // 并发读取工作区树，由 daemon 优先提供缓存。
+    await Promise.allSettled(toScan.map((workspace) => scanWorkspace(workspace.id)));
+  });
 }

@@ -7,8 +7,6 @@ import './vendor-highlight-github.css';
 import './tokens.css';
 import './styles.css';
 
-// 本地 otel 接入，需在其它模块发起 fetch 之前注册好 instrumentation
-import './otel';
 
 export { renderAll, scrollContentToTop } from './app-actions';
 export {

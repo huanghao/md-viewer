@@ -137,9 +137,9 @@ restoreState(loadFile)
 ### 链路 7：工作区轮询（startWorkspacePolling）
 
 ```
-每 N ms（当前硬编码 1500ms，待改为配置项，建议默认 5000ms）:
+页面可见时每 5 秒运行；页面隐藏时暂停，恢复可见时立即补扫：
   scanWorkspace(ws.id)
-    → GET /api/scan-workspace
+    → POST /api/scan-workspace
     → 更新 state.fileTree（文件树结构、新增/删除文件）
     → updateWorkspaceListDiff(workspaceId, allPaths)  → 触发蓝点/绿点
     → renderSidebar()
@@ -215,4 +215,4 @@ restoreState(loadFile)
 |------|---------|---------|
 | A | `addOrUpdateFile` (state.ts) | 写入 content 时，同步 `displayedModified = lastModified` |
 | B | `restoreState` (state.ts) | 用 `fileData.lastModified` 替代 `savedDisplayedModified` |
-| 轮询间隔 | `startWorkspacePolling` (app-actions.ts) | 固定 5000ms |
+| 轮询间隔 | `startWorkspacePolling` (app-actions.ts) | 可见时每 5 秒；恢复可见时立即补扫 |

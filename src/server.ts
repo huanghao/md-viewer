@@ -20,7 +20,6 @@ import { registerAgentRoutes } from "./routes/agent.ts";
 import { registerAnnotationRoutes } from "./routes/annotations.ts";
 import { registerFileRoutes } from "./routes/files.ts";
 import { registerFocusRoutes } from "./routes/focus.ts";
-import { registerOtelRoutes } from "./routes/otel.ts";
 import { registerSessionRoutes } from "./routes/session.ts";
 import { registerSnapshotRoutes } from "./routes/snapshots.ts";
 import { registerStaticRoutes } from "./routes/static.ts";
@@ -39,7 +38,6 @@ app.use("*", otelMiddleware);
 app.use("*", originGuard);
 
 registerStaticRoutes(app);
-registerOtelRoutes(app);
 registerFileRoutes(app);
 registerSessionRoutes(app);
 registerWorkspaceRoutes(app);

@@ -188,11 +188,11 @@ describe('handlers — file APIs', () => {
 
 describe('handlers — path and workspace APIs', () => {
   it('handleDetectPath classifies URL, missing path, directories, and supported local files', async () => {
-    const pdfPath = join(tempRoot, 'paper.pdf');
-    writeFileSync(pdfPath, 'pdf');
+    const filePath = join(tempRoot, 'notes.md');
+    writeFileSync(filePath, '# Notes');
 
-    const urlResponse = await handleDetectPath(makeContext({ body: { path: 'https://example.com/a.pdf' } }));
-    expect(await readJson(urlResponse)).toMatchObject({ kind: 'invalid', isUrl: true, ext: '.pdf' });
+    const urlResponse = await handleDetectPath(makeContext({ body: { path: 'https://example.com/a.txt' } }));
+    expect(await readJson(urlResponse)).toMatchObject({ kind: 'other_file', isUrl: true, ext: '.txt' });
 
     const missingResponse = await handleDetectPath(makeContext({ body: { path: join(tempRoot, 'none.md') } }));
     expect(await readJson(missingResponse)).toMatchObject({ kind: 'not_found', path: join(tempRoot, 'none.md') });
@@ -200,19 +200,19 @@ describe('handlers — path and workspace APIs', () => {
     const dirResponse = await handleDetectPath(makeContext({ body: { path: tempRoot } }));
     expect(await readJson(dirResponse)).toMatchObject({ kind: 'directory', path: resolve(tempRoot) });
 
-    const fileResponse = await handleDetectPath(makeContext({ body: { path: pdfPath } }));
-    expect(await readJson(fileResponse)).toMatchObject({ kind: 'invalid', path: resolve(pdfPath), ext: '.pdf' });
+    const fileResponse = await handleDetectPath(makeContext({ body: { path: filePath } }));
+    expect(await readJson(fileResponse)).toMatchObject({ kind: 'md_file', path: resolve(filePath), ext: '.md' });
   });
 
-  it('does not preview or list local PDF files', async () => {
-    const path = join(tempRoot, 'paper.PDF');
-    writeFileSync(path, '%PDF-1.7');
+  it('does not preview or list local binary files', async () => {
+    const path = join(tempRoot, 'image.png');
+    writeFileSync(path, new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0]));
     const read = await handleGetFile(makeContext({ url: 'http://localhost/?path=' + encodeURIComponent(path) }));
     expect(read.status).toBe(415);
     const opened = await handleOpenFile(makeContext({ body: { path, focus: true } }));
     expect(opened.status).toBe(415);
     const listed = await handleGetFiles(makeContext({ url: 'http://localhost/?dir=' + encodeURIComponent(tempRoot) }));
-    expect((await readJson(listed)).files).not.toContainEqual({ path, name: 'paper.PDF' });
+    expect((await readJson(listed)).files).not.toContainEqual({ path, name: 'image.png' });
   });
 
   it('handleInferWorkspace walks up to the nearest .git directory', async () => {

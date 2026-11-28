@@ -1,6 +1,6 @@
 import { basename, resolve } from "path";
 import type { Context } from "hono";
-import { fetchRemoteMarkdown, getFileList, getLastModified, isPdf, isUrl, readMarkdownFile, searchFilesInRoots } from "../utils.ts";
+import { fetchRemoteMarkdown, getFileList, getLastModified, isUrl, readMarkdownFile, searchFilesInRoots } from "../utils.ts";
 import { unwatchFile, watchFile } from "../file-watcher.ts";
 
 export async function handleGetFile(c: Context) {
@@ -30,9 +30,8 @@ export async function handleGetFile(c: Context) {
   }
 
   const resolvedPath = resolve(path);
-  if (isPdf(resolvedPath)) return c.json({ error: "不支持预览 PDF 文件" }, 415);
-  const { content, error } = readMarkdownFile(resolvedPath);
-  if (error) return c.json({ error }, 404);
+  const { content, error, unsupported } = readMarkdownFile(resolvedPath);
+  if (error) return c.json({ error }, unsupported ? 415 : 404);
 
   watchFile(resolvedPath);
 

@@ -132,10 +132,8 @@ describe('pruneDeadFeatureStorageKeys', () => {
     storage.setItem('md-viewer:rag-search-history', '[]');
     storage.setItem('md-viewer:translate-url', 'http://localhost:3002');
     // 历史遗留格式（旧版翻译功能用过的 key 结构，前缀不是 "translate:" 而是 "translation:"）
-    storage.setItem('md-viewer:translation:/a.pdf:1:4238', '{}');
+    storage.setItem('md-viewer:translation:/a.md:1:4238', '{}');
     storage.setItem('md-viewer:memory-monitor-tab', 'memory');
-    storage.setItem('md-viewer:pdf-zoom:/a.pdf', '1.5');
-    storage.setItem('md-viewer:pdf-scroll:/a.pdf', '100');
 
     pruneDeadFeatureStorageKeys();
 

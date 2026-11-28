@@ -20,7 +20,6 @@ These features were intentionally removed to reduce runtime weight and maintenan
 - todo panel and todo CLI
 - RAG/vector search
 - translation server and paragraph translation
-- in-app PDF preview and PDF annotation UI
 - agent session monitor
 - external sync / sync-state flows
 

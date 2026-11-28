@@ -24,10 +24,6 @@ export function isJson(path: string): boolean {
   return lower.endsWith(".json") || lower.endsWith(".jsonl");
 }
 
-export function isPdf(path: string): boolean {
-  return path.toLowerCase().endsWith(".pdf");
-}
-
 export function isSupportedTextFile(path: string): boolean {
   const lower = path.toLowerCase();
   return isMarkdown(lower) || isHtml(lower) || isJson(lower);
@@ -42,17 +38,29 @@ export function isUrl(path: string): boolean {
   }
 }
 
-export function readMarkdownFile(path: string): { content: string; error?: string } {
+type TextFileResult = { content: string; error?: string; unsupported?: boolean };
+
+function decodeText(bytes: Uint8Array): TextFileResult {
+  if (!bytes.includes(0)) {
+    try {
+      return { content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) };
+    } catch {
+      // Invalid UTF-8 is not renderable text.
+    }
+  }
+  return { content: "", error: "文件不是有效的 UTF-8 文本", unsupported: true };
+}
+
+export function readMarkdownFile(path: string): TextFileResult {
   return readTextFile(path);
 }
 
-export function readTextFile(path: string): { content: string; error?: string } {
+export function readTextFile(path: string): TextFileResult {
   try {
     if (!existsSync(path)) {
       return { content: "", error: `文件不存在: ${path}` };
     }
-    const content = readFileSync(path, "utf-8");
-    return { content };
+    return decodeText(readFileSync(path));
   } catch (e) {
     return { content: "", error: `读取失败: ${e}` };
   }
@@ -179,6 +187,7 @@ const SUPPORTED_TEXT_TYPES = [
   "text/html",
   "text/plain",
   "text/x-plain",
+  "application/xhtml+xml",
   "application/octet-stream", // 有些服务器用默认类型
 ];
 
@@ -187,35 +196,24 @@ const UNSUPPORTED_TYPES = [
   "text/javascript",
   "application/javascript",
   "application/json",
-  "image/",
-  "video/",
-  "audio/",
-  "application/pdf",
-  "application/zip",
 ];
 
 export function isSupportedContentType(contentType: string): { supported: boolean; reason?: string } {
   const type = contentType.toLowerCase().split(";")[0].trim();
   
   // 检查是否在支持列表
-  if (SUPPORTED_TEXT_TYPES.some(t => type.includes(t) || t.includes(type))) {
+  if (SUPPORTED_TEXT_TYPES.includes(type)) {
     return { supported: true };
   }
   
   // 检查是否明确不支持
-  if (UNSUPPORTED_TYPES.some(t => type.includes(t))) {
+  if (UNSUPPORTED_TYPES.includes(type) || (type !== "" && !type.startsWith("text/"))) {
     return { 
       supported: false, 
       reason: `不支持的文件类型: ${contentType}` 
     };
   }
   
-  // 未知类型，尝试当作文本处理（如 text/*）
-  if (type.startsWith("text/")) {
-    return { supported: true };
-  }
-  
-  // 其他未知类型，保守起见允许尝试
   return { supported: true };
 }
 
@@ -264,9 +262,10 @@ export async function fetchRemoteMarkdown(url: string): Promise<{ content: strin
     }
     
     const contentType = response.headers.get("content-type") || "";
-    const content = await response.text();
-    
-    return { content, contentType };
+    const typeCheck = isSupportedContentType(contentType);
+    if (!typeCheck.supported) return { content: "", error: typeCheck.reason };
+    const { content, error } = decodeText(new Uint8Array(await response.arrayBuffer()));
+    return { content, error, contentType };
   } catch (e: any) {
     return { content: "", error: `请求失败: ${e.message}` };
   }

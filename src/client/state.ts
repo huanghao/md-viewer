@@ -114,8 +114,6 @@ export async function restoreState(loadFile: (path: string, silent: boolean) => 
 
     // 用 localStorage 里的元数据直接占位，不发网络请求
     for (const [path, fileInfo] of data.files) {
-      const pathname = /^https?:\/\//i.test(path) ? path.split(/[?#]/, 1)[0] : path;
-      if (/\.pdf$/i.test(pathname)) continue;
       state.sessionFiles.set(path, {
         path: fileInfo.path || path,
         name: fileInfo.name || path.split('/').pop() || path,

@@ -147,9 +147,6 @@ export async function handleDetectPath(c: Context) {
     if (isUrl(rawPath)) {
       const url = new URL(rawPath);
       const ext = extname(url.pathname || "").toLowerCase();
-      if (ext === ".pdf") {
-        return c.json({ kind: "invalid", path: rawPath, ext, isUrl: true, error: "不支持预览 PDF 文件" });
-      }
       const isMd = ext === ".md" || ext === ".markdown";
       const isHtml = ext === ".html" || ext === ".htm";
       return c.json({
@@ -183,9 +180,6 @@ export async function handleDetectPath(c: Context) {
 
     if (fileStat.isFile()) {
       const ext = extname(resolvedPath).toLowerCase();
-      if (ext === ".pdf") {
-        return c.json({ kind: "invalid", path: resolvedPath, ext, error: "不支持预览 PDF 文件" });
-      }
       const isMd = ext === ".md" || ext === ".markdown";
       const isHtml = ext === ".html" || ext === ".htm";
       return c.json({

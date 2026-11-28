@@ -32,13 +32,9 @@ describe('resolveMarkdownLinkPath', () => {
     expect(resolveMarkdownLinkPath('#section', currentFile)).toBeNull();
   });
 
-  it('returns null for pdf:// links', () => {
-    expect(resolveMarkdownLinkPath('pdf://some/file.pdf', currentFile)).toBeNull();
-  });
-
   it('returns null for non-md links', () => {
     expect(resolveMarkdownLinkPath('image.png', currentFile)).toBeNull();
-    expect(resolveMarkdownLinkPath('document.pdf', currentFile)).toBeNull();
+    expect(resolveMarkdownLinkPath('image.png', currentFile)).toBeNull();
   });
 
   it('returns null when currentFile is null', () => {

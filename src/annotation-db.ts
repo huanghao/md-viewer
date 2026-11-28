@@ -163,18 +163,4 @@ function migrateAnnotationColumns(database: Database): void {
   if (!hasThreadJson) {
     database.exec(`ALTER TABLE annotations ADD COLUMN thread_json TEXT`);
   }
-  const hasPage = columns.some((col) => col.name === "page");
-  const hasFileType = columns.some((col) => col.name === "file_type");
-  if (!hasPage) {
-    database.exec(`ALTER TABLE annotations ADD COLUMN page INTEGER`);
-  }
-  if (!hasFileType) {
-    database.exec(`ALTER TABLE annotations ADD COLUMN file_type TEXT NOT NULL DEFAULT 'md'`);
-    // TODO: file_type 列已冗余，文件类型可直接从 doc_path 后缀推断。
-    //       SQLite 不支持 DROP COLUMN（旧版本），需重建表时一并删除。
-  }
-  const hasRectCoords = columns.some((col) => col.name === "rect_coords_json");
-  if (!hasRectCoords) {
-    database.exec(`ALTER TABLE annotations ADD COLUMN rect_coords_json TEXT`);
-  }
 }

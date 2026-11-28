@@ -78,9 +78,9 @@ describe('searchFilesInRoots', () => {
 
   it('matches tokens in any order', () => {
     const root = createTempRoot('mdv-search-order-');
-    writeFile(root, 'pdf-annotation.md');
+    writeFile(root, 'project-annotation.md');
 
-    const results = searchFilesInRoots('annotation pdf', [root], 10);
+    const results = searchFilesInRoots('annotation project', [root], 10);
     expect(results.length).toBe(1);
   });
 });

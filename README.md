@@ -12,7 +12,7 @@ Local Markdown/HTML reading tool with file watching, workspace navigation, tabs,
 - Add text annotations, replies, status changes, and quick comments backed by local SQLite.
 - Render Markdown with TOC, search, diff, zoom, code highlighting, KaTeX, and Mermaid.
 
-Removed features are not part of the current product: chat, todo, RAG/vector search, translation, PDF preview, agent monitor, and external sync flows.
+Removed features are not part of the current product: chat, todo, RAG/vector search, translation, agent monitor, and external sync flows.
 
 ## Requirements
 

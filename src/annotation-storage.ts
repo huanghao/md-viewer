@@ -14,7 +14,6 @@ export interface StoredAnnotationThreadItem {
   createdAt: number;
 }
 
-type PdfRectCoords = { x1: number; y1: number; x2: number; y2: number };
 
 export interface StoredAnnotation {
   id: string;
@@ -29,10 +28,6 @@ export interface StoredAnnotation {
   quoteSuffix?: string;
   status?: "anchored" | "unanchored" | "resolved";
   confidence?: number;
-  // PDF-specific fields
-  page?: number;
-  fileType?: "md" | "pdf" | "html";
-  rectCoords?: PdfRectCoords;
 }
 
 export interface AnnotationDocSummary {
@@ -112,10 +107,6 @@ function parseThreadFromRow(rawThreadJson: unknown, note: string, createdAt: num
 
 function mapRowToAnnotation(row: any): StoredAnnotation {
   const thread = parseThreadFromRow(row.thread_json, row.note, row.created_at, row.id);
-  let rectCoords: PdfRectCoords | undefined;
-  if (row.rect_coords_json) {
-    try { rectCoords = JSON.parse(row.rect_coords_json); } catch {}
-  }
   return {
     id: row.id,
     serial: Number.isFinite(Number(row.serial)) && Number(row.serial) > 0 ? Number(row.serial) : undefined,
@@ -129,9 +120,6 @@ function mapRowToAnnotation(row: any): StoredAnnotation {
     quoteSuffix: row.quote_suffix || undefined,
     status: row.status || "anchored",
     confidence: typeof row.confidence === "number" ? row.confidence : undefined,
-    page: row.page ?? undefined,
-    fileType: (row.file_type as "md" | "pdf" | "html") ?? "md",
-    rectCoords,
   };
 }
 
@@ -145,10 +133,9 @@ function normalizeAnnotation(input: any): StoredAnnotation | null {
   const quote = String(input.quote || "");
   const note = String(input.note || "");
   const createdAt = Number(input.createdAt || Date.now());
-  const isPdfAnnotation = input.fileType === "pdf";
   // start < 0 表示 fuzzy anchor（diff 模式下的模糊定位），此时 length 允许为 0
   const isFuzzyAnchor = start < 0 && length === 0;
-  if (!id || !Number.isFinite(start) || !Number.isFinite(length) || (!isPdfAnnotation && length <= 0 && !isFuzzyAnchor) || !quote) {
+  if (!id || !Number.isFinite(start) || !Number.isFinite(length) || (length <= 0 && !isFuzzyAnchor) || !quote) {
     return null;
   }
   const statusRaw = String(input.status || "anchored");
@@ -164,25 +151,6 @@ function normalizeAnnotation(input: any): StoredAnnotation | null {
     : buildThreadFromLegacyNote(note, normalizedCreatedAt, id);
   const topNote = thread[0]?.note || note;
 
-  const page = Number.isFinite(Number(input.page)) && Number(input.page) >= 1
-    ? Math.floor(Number(input.page))
-    : undefined;
-  const fileType: "md" | "pdf" | "html" =
-    input.fileType === "pdf" ? "pdf" : input.fileType === "html" ? "html" : "md";
-  const rectCoords = input.rectCoords
-    && typeof input.rectCoords === "object"
-    && Number.isFinite(Number(input.rectCoords.x1))
-    && Number.isFinite(Number(input.rectCoords.y1))
-    && Number.isFinite(Number(input.rectCoords.x2))
-    && Number.isFinite(Number(input.rectCoords.y2))
-    ? {
-        x1: Number(input.rectCoords.x1),
-        y1: Number(input.rectCoords.y1),
-        x2: Number(input.rectCoords.x2),
-        y2: Number(input.rectCoords.y2),
-      }
-    : undefined;
-
   return {
     id,
     serial,
@@ -196,17 +164,13 @@ function normalizeAnnotation(input: any): StoredAnnotation | null {
     quoteSuffix,
     status,
     confidence,
-    page,
-    fileType,
-    rectCoords,
   };
 }
 
 function getAnnotationRowById(id: string): any | null {
   return getDb()
     .query(
-      `SELECT id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence, page, file_type
-       , rect_coords_json
+      `SELECT id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence
        FROM annotations WHERE id = ?`
     )
     .get(id) as any | null;
@@ -216,8 +180,7 @@ function getAnnotationRowByRef(path: string, annotationRef: { id?: string; seria
   if (annotationRef.id) {
     return getDb()
       .query(
-        `SELECT id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence, page, file_type
-         , rect_coords_json
+        `SELECT id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence
          FROM annotations WHERE doc_path = ? AND id = ?`
       )
       .get(path, annotationRef.id) as any | null;
@@ -229,8 +192,7 @@ function getAnnotationRowByRef(path: string, annotationRef: { id?: string; seria
   ) {
     return getDb()
       .query(
-        `SELECT id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence, page, file_type
-         , rect_coords_json
+        `SELECT id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence
          FROM annotations WHERE doc_path = ? AND serial = ?`
       )
       .get(path, Math.floor(annotationRef.serial)) as any | null;
@@ -263,8 +225,8 @@ function writeAnnotationRow(path: string, ann: StoredAnnotation, updatedAt = Dat
 
   database.prepare(`
     INSERT OR REPLACE INTO annotations
-      (id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence, page, file_type, rect_coords_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, serial, doc_path, start, length, quote, note, thread_json, created_at, updated_at, quote_prefix, quote_suffix, status, confidence)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     ann.id,
     serial,
@@ -279,10 +241,7 @@ function writeAnnotationRow(path: string, ann: StoredAnnotation, updatedAt = Dat
     ann.quotePrefix || null,
     ann.quoteSuffix || null,
     ann.status || "anchored",
-    ann.confidence ?? null,
-    ann.page ?? null,
-    ann.fileType ?? "md",
-    ann.rectCoords ? JSON.stringify(ann.rectCoords) : null
+    ann.confidence ?? null
   );
 
   const row = getAnnotationRowById(ann.id);
@@ -294,8 +253,7 @@ export function listAnnotations(docPath: string): StoredAnnotation[] {
   if (!path) return [];
   const rows = getDb()
     .query(
-      `SELECT id, start, length, quote, note, thread_json, created_at, quote_prefix, quote_suffix, status, confidence, serial, page, file_type
-       , rect_coords_json
+      `SELECT id, start, length, quote, note, thread_json, created_at, quote_prefix, quote_suffix, status, confidence, serial
        FROM annotations WHERE doc_path = ? ORDER BY created_at ASC`
     )
     .all(path) as any[];
@@ -507,7 +465,7 @@ export function getAnnotationsByDocument(
   const rows = getDb()
     .query(
       `SELECT id, start, length, quote, note, thread_json, created_at, quote_prefix, quote_suffix, status, confidence
-       , serial, page, file_type, rect_coords_json
+       , serial
        FROM annotations
        WHERE doc_path = ? ${whereStatus}
        ORDER BY start ASC, created_at ASC
@@ -616,7 +574,7 @@ export function listRecentlyResolvedAnnotations(
     ? db.query(
         `SELECT id, serial, doc_path, start, length, quote, note, thread_json,
                 created_at, updated_at, quote_prefix, quote_suffix, status,
-                confidence, page, file_type, rect_coords_json
+                confidence
          FROM annotations
          WHERE status = 'resolved' AND doc_path = ?
          ORDER BY updated_at DESC
@@ -625,7 +583,7 @@ export function listRecentlyResolvedAnnotations(
     : db.query(
         `SELECT id, serial, doc_path, start, length, quote, note, thread_json,
                 created_at, updated_at, quote_prefix, quote_suffix, status,
-                confidence, page, file_type, rect_coords_json
+                confidence
          FROM annotations
          WHERE status = 'resolved'
          ORDER BY updated_at DESC

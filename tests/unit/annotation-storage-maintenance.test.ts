@@ -134,9 +134,6 @@ describe('annotation-storage maintenance', () => {
     expect(existsSync(dbPath)).toBe(true);
     expect(names).toContain('serial');
     expect(names).toContain('thread_json');
-    expect(names).toContain('page');
-    expect(names).toContain('file_type');
-    expect(names).toContain('rect_coords_json');
 
     replaceAnnotations(resolve(join(tempRoot, 'after-migration.md')), [annotation('after')]);
     expect(listAnnotatedDocuments(10, 0).map((doc) => doc.path)).toEqual([resolve(join(tempRoot, 'after-migration.md'))]);

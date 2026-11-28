@@ -20,10 +20,6 @@ describe('focus type filter — extension normalization', () => {
     expect(normalizeFocusFileType(ext)).toBe('md');
   });
 
-  it('pdf 文件归到 pdf', () => {
-    expect(getFileExtension('/a/file.pdf')).toBe('pdf');
-  });
-
   it('json 文件归到 json', () => {
     expect(getFileExtension('/a/file.json')).toBe('json');
   });
@@ -89,8 +85,8 @@ describe('focus type filter — persistence shape', () => {
     expect(sanitizeFocusActiveTypes([])).toEqual(['md']);
   });
 
-  it('deduplicates saved types and skips the retired PDF filter', () => {
-    expect(sanitizeFocusActiveTypes(['md', 'html', 'html', 'pdf'])).toEqual(['md', 'html']);
+  it('deduplicates saved types and skips unknown file types', () => {
+    expect(sanitizeFocusActiveTypes(['md', 'html', 'html', 'unknown'])).toEqual(['md', 'html']);
   });
 
   it('compares active type arrays by value', () => {

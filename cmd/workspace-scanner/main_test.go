@@ -68,16 +68,16 @@ func TestScanWorkspaceTreeRespectsLocalAndGlobalIgnore(t *testing.T) {
 	}
 }
 
-func TestScanWorkspaceTreeExcludesPDF(t *testing.T) {
+func TestScanWorkspaceTreeExcludesBinaryExtension(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "paper.PDF"))
+	writeFile(t, filepath.Join(root, "image.PNG"))
 	writeFile(t, filepath.Join(root, "notes.md"))
 
 	tree, err := scanWorkspaceTree(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if hasChild(tree, "paper.PDF") || !hasChild(tree, "notes.md") {
+	if hasChild(tree, "image.PNG") || !hasChild(tree, "notes.md") {
 		t.Fatalf("expected only supported text files, got %+v", tree.Children)
 	}
 }

@@ -65,9 +65,6 @@ const DEAD_FEATURE_KEY_PREFIXES = [
   'md-viewer:translate',
   'md-viewer:translation:',
   'md-viewer:memory-monitor',
-  'md-viewer:pdf-zoom:',
-  'md-viewer:pdf-scroll:',
-  'md-viewer:pdf-mode',
 ];
 
 // 过去几次重构里被改名/收编、但旧 key 从没清过的 key（精确匹配，不是前缀）：
@@ -83,7 +80,6 @@ const LEGACY_RENAMED_STORAGE_KEYS = [
   'md-viewer:focus-expanded',
   'md-viewer:listDiffPaths',
   'md-viewer:syncState',
-  'md-viewer:fileTreeCache',
 ];
 
 export function pruneDeadFeatureStorageKeys(): void {

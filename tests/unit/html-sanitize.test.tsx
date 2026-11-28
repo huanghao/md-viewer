@@ -31,13 +31,13 @@ describe('sanitizeHtml', () => {
       '<a href="javascript:alert(1)">x</a>' +
       '<a href="java\tscript:alert(2)">y</a>' +
       '<a href="https://example.com">ok</a>' +
-      '<a href="pdf:///a/b.pdf#page=2">pdf</a>' +
+      '<a href="custom:///a/b">file</a>' +
       '<img src="data:image/svg+xml;base64,PHN2Zz4=" alt="s">' +
       '<img src="https://example.com/a.png" alt="ok">',
     );
     expect(out).not.toContain('javascript');
     expect(out).toContain('href="https://example.com"');
-    expect(out).not.toContain('href="pdf:///a/b.pdf#page=2"');
+    expect(out).not.toContain('href="custom:///a/b"');
     expect(out).not.toContain('svg+xml');
     expect(out).toContain('src="https://example.com/a.png"');
   });

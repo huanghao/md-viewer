@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Removed
-
-- In-app PDF preview, including PDF annotations, page navigation, and workspace indexing of PDFs. Existing annotation records remain in SQLite.
-- The retired translation API client and sidecar generator left in the PDF-to-Markdown tool.
-
 ## [0.5.0] - 2026-05-04
 
 ### Added
@@ -20,18 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Todo 列表**: 新增 Todo 标签页，支持划词创建 Todo、标记完成、按已完成/全部筛选、浮动按钮 + Badge、`mdv todos` CLI 命令（list/tidy）
 - **快捷评论（Quick Comments）**: 在偏好设置「评论」标签页配置常用评论模板，划词后一键插入，支持拖拽排序
 - **RAG 内容搜索**: 侧边栏新增「搜索」标签页，基于向量嵌入全文检索工作区文件，结果高亮跳转，Cmd/Ctrl+Shift+F 快捷键
-- **翻译（段落双语对照）**: 工具栏「译」按钮，滚动时自动翻译可见段落并在原文下方展示，支持 PDF sidecar 双语模式，需本地启动 translate-server
 - **键盘快捷键系统**: 重构快捷键为统一注册/分发机制，支持 vim 风格导航（j/k/h/l）、多 action 分发、偏好设置中查看/自定义所有快捷键，`?` 键打开帮助面板
 - **快速打开（Quick Open）**: Ctrl+F 打开，支持搜索所有工作区文件（不只已打开的），Ctrl+N/P 上下导航
 - **模糊搜索全面升级**: 文件列表、快速打开、工作区侧边栏、最近视图均改用 fzf-lite 多 token 模糊匹配，支持空格分隔多关键词
 - **标签页/文件列表拖拽排序**: 支持指针拖拽重排标签页和文件列表
 - **焦点视图（最近）全面升级**: Frecency 评分（打开频率 + 时间衰减）+ 停留/滚动信号采集、时间窗口筛选（8h/1d/2d）、文件类型多选过滤、排序策略改为多选（写+读可同时生效）、新文件 ● 标记
 - **批注优化**: Composer/Popover 支持拖拽移动、删除回复 thread 条目、3 选项复制菜单（全部/划词/评论）、乐观撤销（删除/解决 4 秒内可取消）、失锚评论「+ 含失锚」开关
-- **缩放控件**: 工具栏缩放改为 −/输入框/+ 三件套，支持直接输入百分比，⌘+/⌘− 快捷键，PDF 和文本分别记忆缩放值
-- **PDF 模式切换**: 工具栏新增「选择」/「拉框批注」切换按钮，状态持久化
+- **缩放控件**: 工具栏缩放改为 −/输入框/+ 三件套，支持直接输入百分比，⌘+/⌘− 快捷键
 - **Agent 监控面板**: 监控面板新增 Agent Sessions 标签页，显示会话列表、token 用量、缓存命中率；文件列表显示活跃会话 badge
 - **内部链接跳转**: Markdown 文件内 `.md` 链接直接在 mdv 内打开，不跳浏览器
-- **CLI 打开 PDF**: `mdv` 命令支持直接传入 PDF 路径
 - **面包屑绝对路径按钮**: 面包屑新增独立的复制绝对路径按钮
 - **失锚评论视觉区分**: 失锚评论用半透明而非颜色区分，视觉上不抢眼
 
@@ -58,31 +50,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **目录面板 (TOC)**: 左侧边栏新增目录面板，支持 Markdown 标题和 PDF 书签，点击跳转，滚动时自动高亮当前章节
-- **PDF 翻译体验升级**: 翻译双向联动（悬停列表条目高亮对应段落），「译」图标变绿表示已翻译，译文列表显示 `P{页} #{序号}` 标识
-- **PDF 滚动条 + 页码指示器**: PDF 阅读区显示自定义滚动条，右下角固定显示当前页/总页数，点击可输入页码跳转
+- **目录面板 (TOC)**: 左侧边栏新增目录面板，支持 Markdown 标题，点击跳转，滚动时自动高亮当前章节
 
 ### Changed
 
-- **PDF 空闲释放**: 超时时间从 10 分钟延长至 30 分钟
-- **PDF 跳转行为统一**: 所有 PDF 内跳转（TOC、翻译、批注）统一使用 smooth 动画 + 顶部 100px 留白
 - **开发命令**: `just dev` 同时启动前端 watch 和后端 watch，Ctrl+C 一起退出
 
 ### Fixed
 
 - TOC 当前项高亮在点击跳转后落到错误条目
-- 翻译记录刷新后不显示（改为文件加载时立即从 localStorage 恢复）
-- 切换文件时翻译列表未清空
-- 翻译跳转位置不准（之前只跳到页顶，现在精确到段落 y 坐标）
 
 ## [0.3.0] - 2026-04-07
 
 ### Added
 
-- **PDF 阅读**: PDF.js 渲染、文字层、懒加载（IntersectionObserver）、滚动位置持久化
-- **PDF 批注**: 文字选中创建批注，精确高亮，点击批注跳转
-- **PDF 翻译**: 段落级翻译，本地 ONNX opus-mt-en-zh 模型（离线可用），延迟约 1.5s
-- **目录面板 (TOC)**: Markdown 标题和 PDF 书签提取，左侧边栏展示，点击跳转
+- **目录面板 (TOC)**: Markdown 标题提取，左侧边栏展示，点击跳转
 - **Diff 视图**: 内联 diff，N/P 键块导航，滚动条标记
 - **JSON/JSONL 查看器**: 树形展开，搜索过滤
 - **焦点视图**: 按最近修改时间筛选文件，支持 pin 置顶
@@ -99,7 +81,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- PDF 已解决批注仍高亮
 - diff 导航使用视口位置而非点击索引
 - 工作区文件修改实时显示 M 标记
 

@@ -82,8 +82,6 @@ export function getAssetContentType(path: string): string {
     case ".txt":
     case ".md":
       return "text/plain; charset=utf-8";
-    case ".pdf":
-      return "application/pdf";
     case ".woff":
       return "font/woff";
     case ".woff2":

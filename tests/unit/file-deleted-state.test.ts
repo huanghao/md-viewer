@@ -3,7 +3,7 @@
  * Replaces e2e tests: case-11, case-13, case-17
  */
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { addOrUpdateFile, removeFile, markFileMissing, restoreState, state } from '../../src/client/state';
+import { addOrUpdateFile, removeFile, markFileMissing, state } from '../../src/client/state';
 import type { FileData, FileInfo } from '../../src/client/types';
 
 // localStorage stub
@@ -176,25 +176,5 @@ describe('File status priority', () => {
     });
 
     expect(file.isMissing).toBe(true);
-  });
-});
-
-describe('restoreState after preview removal', () => {
-  beforeEach(resetState);
-
-  it('drops old PDF tabs and restores the next document', async () => {
-    const pdf = '/paper.PDF';
-    const note = '/notes.md';
-    storage.setItem('md-viewer:openFiles', JSON.stringify({
-      files: [[pdf, {}], [note, {}]],
-      currentFile: pdf,
-      tabOrder: [pdf, note],
-    }));
-
-    await restoreState(async (path) => makeFileData({ path }));
-
-    expect([...state.sessionFiles.keys()]).toEqual([note]);
-    expect(state.tabOrder).toEqual([note]);
-    expect(state.currentFile).toBe(note);
   });
 });

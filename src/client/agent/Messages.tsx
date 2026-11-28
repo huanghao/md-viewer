@@ -54,6 +54,37 @@ function Msg({ m }: { m: AgentTranscriptMsg }) {
   );
 }
 
+function isProcessMessage(message: AgentTranscriptMsg): boolean {
+  return message.kind === 'thinking' || message.kind === 'tool' || message.kind === 'tool-result';
+}
+
+function ProcessDetails({ messages }: { messages: AgentTranscriptMsg[] }) {
+  const toolCalls = messages.filter((message) => message.kind === 'tool').length;
+  const labels = ['执行过程'];
+  if (messages.some((message) => message.kind === 'thinking')) labels.push('思考');
+  if (toolCalls) labels.push(`${toolCalls} 次工具调用`);
+  else if (messages.some((message) => message.kind === 'tool-result')) labels.push('工具输出');
+
+  return (
+    <details className="agent-process">
+      <summary>{labels.join(' · ')}</summary>
+      <div className="agent-process-log">
+        {messages.map((message, i) => <Msg key={i} m={message} />)}
+      </div>
+    </details>
+  );
+}
+
+function TurnMessages({ messages }: { messages: AgentTranscriptMsg[] }) {
+  const process = messages.filter(isProcessMessage);
+  const firstProcessIndex = messages.findIndex(isProcessMessage);
+
+  return messages.map((message, i) => {
+    if (i === firstProcessIndex) return <ProcessDetails key="process" messages={process} />;
+    return isProcessMessage(message) ? null : <Msg key={i} m={message} />;
+  });
+}
+
 function RunDivider({ run }: { run: AgentRun }) {
   const time = new Date(run.startedAt).toLocaleString();
   const duration = run.finishedAt ? fmtDuration(run.finishedAt - run.startedAt) : '运行中';
@@ -103,10 +134,10 @@ export function Messages({ container }: { container: HTMLElement }) {
       {pastRuns.map((r) => (
         <Fragment key={r.id}>
           <RunDivider run={r} />
-          {(r.transcript ?? []).filter(shouldRenderMsg).map((m, i) => <Msg key={i} m={m} />)}
+          <TurnMessages messages={(r.transcript ?? []).filter(shouldRenderMsg)} />
         </Fragment>
       ))}
-      {liveShown.map((m, i) => <Msg key={`l${i}`} m={m} />)}
+      <TurnMessages messages={liveShown} />
     </>
   );
 }

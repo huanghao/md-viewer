@@ -109,12 +109,15 @@ describe('agent-runner 加载与渲染', () => {
     expect(q('agentChatStats').textContent).toBe('');
   });
 
-  it('有历史 run：渲染分隔条、各类消息、统计条；"✓ 完成" 结果被隐藏', async () => {
+  it('历史轮次默认折叠过程，正文和错误保持可见', async () => {
     route('/api/agent/session?', { session: { docPath: '/ws/a.md', sessionId: 's1', running: false, runId: null, updatedAt: 1 } });
     route('/api/agent/runs/by-session', { runs: [run({
       transcript: [
         { kind: 'user', text: '<hi>', timestamp: 1 },
         { kind: 'tool', text: 'Read x', timestamp: 2 },
+        { kind: 'text', text: '处理结果', timestamp: 3 },
+        { kind: 'thinking', text: '复核', timestamp: 3 },
+        { kind: 'tool-result', text: '文件内容', timestamp: 3 },
         { kind: 'result', text: '✓ 完成', timestamp: 3 },
         { kind: 'error', text: 'boom', timestamp: 4 },
       ],
@@ -125,7 +128,14 @@ describe('agent-runner 加载与渲染', () => {
     expect(el.querySelectorAll('.agent-run-divider').length).toBe(1);
     expect(el.querySelector('.agent-msg-user')!.textContent).toContain('<hi>'); // 以文本而非标签渲染
     expect(el.querySelector('.agent-msg-user hi')).toBeNull();
-    expect(el.querySelector('.agent-msg-tool')!.textContent).toContain('🔧 Read x');
+    const details = el.querySelector<HTMLDetailsElement>('.agent-process')!;
+    expect(el.querySelectorAll('.agent-process')).toHaveLength(1);
+    expect(details.hasAttribute('open')).toBe(false);
+    expect(details.querySelector('summary')!.textContent).toContain('1 次工具调用');
+    expect(details.querySelector('.agent-msg-tool')!.textContent).toContain('🔧 Read x');
+    expect(details.querySelector('.agent-msg-thinking')!.textContent).toContain('复核');
+    expect(details.querySelector('.agent-msg-text, .agent-msg-error, .agent-msg-user')).toBeNull();
+    expect(el.querySelector('.agent-msg-text')!.textContent).toContain('处理结果');
     expect(el.querySelector('.agent-msg-error')!.textContent).toContain('boom');
     expect(el.textContent).not.toContain('✓ 完成');
     expect(q('agentChatStats').textContent).toContain('1 次运行');
@@ -298,10 +308,21 @@ describe('agent-runner 运行中重连与实时事件', () => {
     handleAgentProgressEvent({ runId: 'run-1', docPath: '/ws/a.md', event: { type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: 'out' }] }] } } });
     await flush();
     const el = q('agentChatMessages');
-    expect(el.querySelector('.agent-msg-thinking')!.textContent).toContain('想一想');
+    const details = el.querySelector<HTMLDetailsElement>('.agent-process')!;
+    expect(details.hasAttribute('open')).toBe(false);
+    expect(details.querySelector('.agent-msg-thinking')!.textContent).toContain('想一想');
     expect(el.querySelector('.agent-msg-text')).not.toBeNull();
-    expect(el.querySelector('.agent-msg-tool')!.textContent).toContain('Bash {"cmd":"ls"}');
-    expect(el.textContent).toContain('→ out');
+    expect(details.querySelector('.agent-msg-tool')!.textContent).toContain('Bash {"cmd":"ls"}');
+    expect(details.textContent).toContain('→ out');
+
+    details.setAttribute('open', '');
+    handleAgentProgressEvent({ runId: 'run-1', docPath: '/ws/a.md', event: { type: 'assistant', message: { content: [
+      { type: 'tool_use', name: 'Read' },
+    ] } } });
+    await flush();
+    expect(el.querySelector('.agent-process')).toBe(details);
+    expect(details.hasAttribute('open')).toBe(true);
+    expect(details.querySelector('summary')!.textContent).toContain('2 次工具调用');
   });
 
   it('同工程内换文档或切换 tab 回来：不重载，已流出的消息保留', async () => {

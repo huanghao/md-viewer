@@ -2861,6 +2861,23 @@
       border-top: none;
       padding-top: 0;
     }
+    .agent-process {
+      color: var(--color-text-secondary);
+      font-size: var(--text-xs);
+    }
+    .agent-process > summary {
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+    .agent-process > summary:hover {
+      background: var(--color-bg-subtle);
+      color: var(--color-text-primary);
+    }
+    .agent-process-log {
+      margin-inline-start: 9px;
+      border-inline-start: 1px solid var(--color-border-subtle);
+    }
     .agent-msg {
       position: relative;
       border-radius: var(--radius-md);

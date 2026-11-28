@@ -1,13 +1,14 @@
 /**
  * 文本输入框的统一按键约定（个人工具）：
- * - Enter / Ctrl+Enter 只换行，Cmd+Enter 才提交，防误触
+ * - 提交型多行框用 Enter 提交，Shift+Enter / Ctrl+Enter 换行
  * - Emacs 编辑键（见 emacs-keys.ts）
  */
 import { initEmacsKeys } from './emacs-keys';
 
-/** 是否为「提交」按键：只认 Cmd+Enter；输入法组词中的 Enter 不算。 */
+/** 是否为「提交」按键：只认普通 Enter；输入法组词中的 Enter 不算。 */
 export function isSubmitKey(e: KeyboardEvent): boolean {
-  return e.key === 'Enter' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.isComposing;
+  return e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
+    && !e.isComposing && e.keyCode !== 229 && !e.repeat;
 }
 
 /** textarea 里 Ctrl+Enter 浏览器不会自己插入换行，手动插入。返回 true 表示已处理。 */

@@ -6,7 +6,7 @@ import { submitRun } from './actions';
 import { useAgentState } from './useAgentState';
 import { useEngine } from './useEngine';
 
-const INPUT_DEFAULT_MIN_HEIGHT = 60;
+const INPUT_DEFAULT_MIN_HEIGHT = 31;
 const INPUT_MAX_RATIO = 0.7; // 手动拖拽和打字自动撑高共用同一个上限，两者不打架
 const INPUT_HEIGHT_KEY = 'md-viewer:agent-chat-input-height';
 
@@ -47,8 +47,9 @@ export function Composer() {
     if (!el) return;
     el.style.height = 'auto';
     const max = window.innerHeight * INPUT_MAX_RATIO;
-    el.style.height = `${Math.min(max, Math.max(el.scrollHeight, minHeight.current))}px`;
-    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+    const contentHeight = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    el.style.height = `${Math.min(max, Math.max(contentHeight, minHeight.current))}px`;
+    el.style.overflowY = contentHeight > max ? 'auto' : 'hidden';
   };
 
   // 刷新页面后恢复上次手动拖出来的高度（不记打字自动撑高的高度——那是跟内容走的）
@@ -91,7 +92,6 @@ export function Composer() {
       e.preventDefault();
       return;
     }
-    // Enter / Ctrl+Enter 换行，Cmd+Enter 才发送
     if (isSubmitKey(e.nativeEvent)) {
       e.preventDefault();
       void submit();
@@ -148,8 +148,8 @@ export function Composer() {
         ref={input}
         className="agent-chat-input"
         id="agentChatInput"
-        rows={4}
-        placeholder="给 Agent 发消息（Enter / Ctrl+Enter 换行，⌘+Enter 发送）"
+        rows={1}
+        placeholder="给 Agent 发消息（Enter 发送，Shift+Enter 换行）"
         onInput={autoResize}
         onKeyDown={onKeyDown}
       />

@@ -13,8 +13,8 @@ const TITLE: Record<ComposerKind, string> = {
   tray: '记到 Agent 托盘',
 };
 const PLACEHOLDER: Record<ComposerKind, string> = {
-  comment: '输入评论内容（Cmd+Enter 提交）',
-  tray: '写下你的疑问/注释…（Cmd+Enter 提交）',
+  comment: '输入评论内容（Enter 提交，Shift+Enter 换行）',
+  tray: '写下你的疑问/注释…（Enter 提交，Shift+Enter 换行）',
 };
 const SAVE_TITLE: Record<ComposerKind, string> = {
   comment: '保存',
@@ -40,9 +40,8 @@ export function Composer({ kind, callbacks }: { kind: ComposerKind; callbacks: C
   }, [focusToken, kind]);
 
   useLayoutEffect(() => {
-    // 托盘输入框保持单行高度（与旧实现一致），评论输入框随内容增高
-    if (!isTray && ref.current) autoResizeComposerInput(ref.current);
-  }, [value, isTray]);
+    if (ref.current) autoResizeComposerInput(ref.current);
+  }, [value]);
 
   const ids = isTray
     ? { header: 'agentTrayComposerHeader', save: 'agentTrayComposerSaveBtn', cancel: 'agentTrayComposerCancelBtn', textarea: 'agentTrayComposerNote' }

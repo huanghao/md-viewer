@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { AnnotationThreadItem } from '../annotation-state';
-import { autoResizeReplyInput } from '../annotation/thread-manager';
+import { autoResizeComposerInput, autoResizeReplyInput } from '../annotation/thread-manager';
 import { iconSvg } from '../annotation/icons';
 import { isSubmitKey } from '../utils/input-keys';
 
@@ -66,7 +66,7 @@ interface ThreadEditInputProps {
   onCancel: () => void;
 }
 
-/** 评论条目编辑态：Cmd+Enter 保存，Esc 取消，焦点离开同一卡片时取消 */
+/** 评论条目编辑态：Enter 保存，Esc 取消，焦点离开同一卡片时取消 */
 function ThreadEditInput({ initial, onCommit, onCancel }: ThreadEditInputProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const settled = useRef(false);
@@ -74,7 +74,7 @@ function ThreadEditInput({ initial, onCommit, onCancel }: ThreadEditInputProps) 
   useLayoutEffect(() => {
     const textarea = ref.current;
     if (!textarea) return;
-    textarea.style.height = `${Math.max(textarea.scrollHeight, 34)}px`;
+    autoResizeComposerInput(textarea);
     textarea.focus();
     textarea.setSelectionRange(textarea.value.length, textarea.value.length);
   }, []);
@@ -95,7 +95,8 @@ function ThreadEditInput({ initial, onCommit, onCancel }: ThreadEditInputProps) 
     <textarea
       ref={ref}
       className="annotation-thread-edit-input"
-      placeholder="Cmd+Enter 保存，Esc 取消"
+      rows={1}
+      placeholder="Enter 保存，Shift+Enter 换行"
       defaultValue={initial}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
@@ -106,11 +107,7 @@ function ThreadEditInput({ initial, onCommit, onCancel }: ThreadEditInputProps) 
           save();
         }
       }}
-      onInput={(e) => {
-        const textarea = e.currentTarget;
-        textarea.style.height = 'auto';
-        textarea.style.height = `${Math.min(200, Math.max(textarea.scrollHeight, 34))}px`;
-      }}
+      onInput={(e) => autoResizeComposerInput(e.currentTarget)}
       onBlur={(e) => {
         // 焦点移到同一卡片内（如回复输入框）时不取消
         const related = e.relatedTarget as HTMLElement | null;
@@ -121,7 +118,7 @@ function ThreadEditInput({ initial, onCommit, onCancel }: ThreadEditInputProps) 
     />
     <div className="annotation-inline-actions" onMouseDown={(e) => e.preventDefault()}>
       <button type="button" className="annotation-icon-action" title="取消（Esc）" aria-label="取消" onClick={cancel} dangerouslySetInnerHTML={{ __html: iconSvg('close') }} />
-      <button type="button" className="annotation-icon-action" title="保存（Cmd+Enter）" aria-label="保存" onClick={save} dangerouslySetInnerHTML={{ __html: iconSvg('send') }} />
+      <button type="button" className="annotation-icon-action" title="保存（Enter）" aria-label="保存" onClick={save} dangerouslySetInnerHTML={{ __html: iconSvg('send') }} />
     </div>
     </>
   );
@@ -138,7 +135,7 @@ interface ReplyEntryProps {
   onSubmit: (text: string) => void;
 }
 
-/** 回复输入区：草稿由调用方保存；Cmd+Enter 提交后清空 */
+/** 回复输入区：草稿由调用方保存；Enter 提交后清空 */
 export function ReplyEntry({ entryData, inputData, draft, onDraftChange, onSubmit }: ReplyEntryProps) {
   const [value, setValue] = useState(draft);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -160,7 +157,7 @@ export function ReplyEntry({ entryData, inputData, draft, onDraftChange, onSubmi
       <textarea
         ref={ref}
         rows={1}
-        placeholder="输入回复内容（Cmd+Enter 提交）"
+        placeholder="输入回复内容（Enter 提交，Shift+Enter 换行）"
         {...inputData}
         value={value}
         onChange={(e) => {
@@ -170,15 +167,12 @@ export function ReplyEntry({ entryData, inputData, draft, onDraftChange, onSubmi
         onKeyDown={(e) => {
           if (!isSubmitKey(e.nativeEvent)) return;
           e.preventDefault();
-          const text = value;
-          setValue('');
-          onDraftChange('');
-          onSubmit(text);
+          submit();
         }}
       />
       {value.trim() && (
         <div className="annotation-inline-actions" onMouseDown={(e) => e.preventDefault()}>
-          <button type="button" className="annotation-icon-action" title="提交回复（Cmd+Enter）" aria-label="提交回复" onClick={submit} dangerouslySetInnerHTML={{ __html: iconSvg('send') }} />
+          <button type="button" className="annotation-icon-action" title="提交回复（Enter）" aria-label="提交回复" onClick={submit} dangerouslySetInnerHTML={{ __html: iconSvg('send') }} />
         </div>
       )}
     </div>

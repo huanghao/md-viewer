@@ -1,6 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { attachPathAutocomplete } from '../ui/path-autocomplete';
-import { isSubmitKey } from '../utils/input-keys';
 import { looksLikePathInput } from '../utils/path-input';
 import { sidebarHeaderStore, type SidebarTab } from './store';
 
@@ -63,7 +62,8 @@ export function SearchBox({ deps }: { deps: SidebarHeaderDeps }) {
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const native = e.nativeEvent;
-    if (isSubmitKey(native)) {
+    if (native.key === 'Enter' && native.metaKey && !native.ctrlKey && !native.altKey
+      && !native.shiftKey && !native.isComposing && native.keyCode !== 229) {
       e.preventDefault();
       submit();
       return;

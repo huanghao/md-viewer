@@ -392,16 +392,17 @@ describe('agent-runner 发送', () => {
     expect(q('agentChatChips').classList.contains('hidden')).toBe(true);
   });
 
-  it('Cmd+Enter 发送；Enter 和 Ctrl+Enter 不发送', async () => {
+  it('Enter 发送；Shift+Enter、Ctrl+Enter 和输入法确认不发送', async () => {
     await ready();
     const input = q('agentChatInput') as HTMLTextAreaElement;
     input.value = 'go';
     const key = (init: any) => input.dispatchEvent(new (window as any).KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
-    key({});
+    key({ shiftKey: true });
     key({ ctrlKey: true });
+    key({ isComposing: true });
     await flush();
     expect(requests.some((r) => r.url === '/api/agent/run')).toBe(false);
-    key({ metaKey: true });
+    key({});
     await flush();
     expect(requests.some((r) => r.url === '/api/agent/run')).toBe(true);
   });

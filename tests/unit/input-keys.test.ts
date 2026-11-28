@@ -15,16 +15,18 @@ beforeEach(() => {
 const key = (init: KeyboardEventInit) => new K('keydown', { key: 'Enter', ...init });
 
 describe('isSubmitKey', () => {
-  it('only Cmd+Enter submits', () => {
-    expect(isSubmitKey(key({ metaKey: true }))).toBe(true);
-    expect(isSubmitKey(key({}))).toBe(false);
+  it('only plain Enter submits', () => {
+    expect(isSubmitKey(key({ metaKey: true }))).toBe(false);
+    expect(isSubmitKey(key({}))).toBe(true);
+    expect(isSubmitKey(key({ shiftKey: true }))).toBe(false);
+    expect(isSubmitKey(key({ repeat: true }))).toBe(false);
     expect(isSubmitKey(key({ ctrlKey: true }))).toBe(false);
     expect(isSubmitKey(key({ metaKey: true, ctrlKey: true }))).toBe(false);
     expect(isSubmitKey(key({ metaKey: true, shiftKey: true }))).toBe(false);
   });
 
   it('does not submit during IME composition', () => {
-    expect(isSubmitKey(key({ metaKey: true, isComposing: true }))).toBe(false);
+    expect(isSubmitKey(key({ isComposing: true }))).toBe(false);
   });
 });
 

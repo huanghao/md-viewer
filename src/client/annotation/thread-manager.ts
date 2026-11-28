@@ -121,17 +121,16 @@ export function deleteThreadItem(annotationId: string, itemId: string, filePath:
 }
 
 export function autoResizeReplyInput(input: HTMLTextAreaElement): void {
-  input.style.height = 'auto';
-  const maxHeight = 160;
-  const next = Math.min(maxHeight, Math.max(input.scrollHeight, 34));
-  input.style.height = `${next}px`;
-  input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  autoResizeInput(input, 160);
 }
 
 export function autoResizeComposerInput(input: HTMLTextAreaElement): void {
+  autoResizeInput(input, 200);
+}
+
+function autoResizeInput(input: HTMLTextAreaElement, maxHeight: number): void {
   input.style.height = 'auto';
-  const maxHeight = 200;
-  const next = Math.min(maxHeight, Math.max(input.scrollHeight, 34));
-  input.style.height = `${next}px`;
-  input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  const contentHeight = input.scrollHeight + (input.offsetHeight - input.clientHeight);
+  input.style.height = `${Math.min(maxHeight, Math.max(contentHeight, 34))}px`;
+  input.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
 }

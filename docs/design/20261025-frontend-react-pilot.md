@@ -77,7 +77,7 @@ src/client/agent/
 
 - 进入：沿用现有调用（`onAgentTabActivated`、SSE 回调）。
 - 出去：通过现有 `CustomEvent`（如评论刷新）或 `initXxx(deps)` 注入的回调，不让组件直接 import 手写 UI 模块，避免循环依赖。
-- 全局输入约定（Emacs 键、Cmd+Enter 提交）由 `utils/input-keys.ts` 在 `document` capture 阶段统一处理，对 React 渲染的 `textarea` 同样生效，不在组件里重复实现。提交判断使用 `isSubmitKey`。
+- 全局输入约定（Emacs 键、Ctrl+Enter 换行）由 `utils/input-keys.ts` 在 `document` capture 阶段统一处理，对 React 渲染的 `textarea` 同样生效，不在组件里重复实现。提交型多行框用 `isSubmitKey` 判断普通 Enter，Shift+Enter 换行。
 
 ### 4.4 构建
 

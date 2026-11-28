@@ -85,14 +85,9 @@ export function setSidebarTab(tab: 'focus' | 'full' | 'list'): void {
       refreshFocusWorkspaces(true);
       void refreshFrecencySignals().then(() => renderSidebar());
     });
-  } else if (tab === 'full' && state.currentFile) {
-    // 切换到工作区视图时，自动展开并定位当前文件
-    import('../workspace').then(({ revealFileInWorkspace }) => {
-      void revealFileInWorkspace(state.currentFile!).then(() => {
-        hasAutoAnchoredCurrentFile = false;
-        renderSidebar();
-      });
-    });
+  } else if (tab === 'full') {
+    resetSidebarFileAnchor();
+    renderSidebar();
   } else {
     renderSidebar();
   }

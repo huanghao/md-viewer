@@ -2,7 +2,7 @@
 import { state, restoreState, markFileMissing, markWorkspaceFailed, moveTabOrder } from './state';
 import { setAnnotationSummaries } from './state';
 import { pruneDeadFeatureStorageKeys, pruneStalePerFileStorage } from './utils/storage';
-import { hydrateExpandedWorkspaces } from './workspace';
+import { collapseAllWorkspaces, hydrateExpandedWorkspaces } from './workspace';
 import { loadFile } from './api/files';
 import { renderSidebar, renderTabs, renderFiles, initFileListActions, initWorkspaceActions, initSearchBoxCallbacks, applyTabBatchAction, setSidebarSearchQuery, setSidebarTab, scrollCurrentFileIntoView, requestSidebarRender } from './ui/sidebar';
 import { mountTabStrip } from './tabs';
@@ -286,7 +286,13 @@ import {
   });
 
   // 工作区视图：React 渲染树，数据由 renderSidebar 触发重绘
-  mountWorkspaceTree({ onRendered: scrollCurrentFileIntoView });
+  mountWorkspaceTree({
+    onRendered: scrollCurrentFileIntoView,
+    onCollapseAll: () => {
+      collapseAllWorkspaces();
+      setSidebarSearchQuery('');
+    },
+  });
   mountFocusView({ onRendered: scrollCurrentFileIntoView });
 
   // 根据配置渲染侧边栏

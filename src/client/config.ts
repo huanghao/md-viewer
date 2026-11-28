@@ -23,6 +23,7 @@ export function loadConfig(): AppConfig {
   return {
     ...config,
     focusActiveTypes: sanitizeFocusActiveTypes(config.focusActiveTypes),
+    workspaces: config.workspaces.map((workspace) => ({ ...workspace, isExpanded: false })),
   };
 }
 

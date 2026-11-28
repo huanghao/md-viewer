@@ -182,6 +182,13 @@ export function toggleWorkspaceExpanded(id: string): void {
   saveConfig(state.config);
 }
 
+export function collapseAllWorkspaces(): void {
+  for (const workspace of state.config.workspaces) {
+    workspace.isExpanded = false;
+  }
+  saveConfig(state.config);
+}
+
 // 获取当前工作区
 export function getCurrentWorkspace(): Workspace | null {
   if (!state.currentWorkspace) return null;
@@ -374,7 +381,7 @@ export async function hydrateExpandedWorkspaces(): Promise<string[]> {
   return []; // 缓存命中时不报失败；首次无缓存时树为空但不阻塞
 }
 
-// 在工作区模式下根据文件路径自动展开目录树并定位工作区
+// 定位文件所在的工作区，已展开时定位到文件
 export async function revealFileInWorkspace(filePath: string): Promise<void> {
   const workspace = findBestWorkspaceForFile(filePath);
   if (!workspace) return;
@@ -382,11 +389,7 @@ export async function revealFileInWorkspace(filePath: string): Promise<void> {
   // 切换到对应工作区
   state.currentWorkspace = workspace.id;
 
-  // 确保工作区本身是展开状态
-  if (!workspace.isExpanded) {
-    workspace.isExpanded = true;
-    saveConfig(state.config);
-  }
+  if (!workspace.isExpanded) return;
 
   // 懒加载树后再展开祖先目录
   if (!state.fileTree.has(workspace.id)) {

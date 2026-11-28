@@ -17,6 +17,7 @@ import { workspaceTreeStore } from './store';
 export interface WorkspaceTreeDeps {
   /** 每次渲染后调用（用于把当前文件滚动到可见位置） */
   onRendered: (container: HTMLElement) => void;
+  onCollapseAll: () => void;
 }
 
 const TREE_INDENT_BASE = 4;
@@ -198,6 +199,21 @@ export function WorkspaceTree({ deps }: { deps: WorkspaceTreeDeps }) {
 
   return (
     <div className="workspace-section" ref={rootRef}>
+      {workspaces.length > 0 && (
+        <div className="workspace-tree-actions">
+          <button
+            type="button"
+            className="workspace-collapse-all"
+            disabled={!query && !views.some((vm) => vm.expanded)}
+            onClick={() => {
+              deps.onCollapseAll();
+              if (rootRef.current) rootRef.current.scrollTop = 0;
+            }}
+          >
+            全部收起
+          </button>
+        </div>
+      )}
       {workspaces.length === 0 && <EmptyWorkspace />}
       {workspaces.length > 0 && views.length === 0 && (
         <div className="empty-workspace"><p>未找到匹配内容</p></div>

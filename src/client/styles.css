@@ -1966,6 +1966,34 @@
       padding: 12px 8px;
     }
 
+    .workspace-tree-actions {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      justify-content: flex-end;
+      padding-bottom: 4px;
+      background: var(--color-surface);
+    }
+
+    .workspace-collapse-all {
+      border: 0;
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      background: none;
+      color: var(--color-text-secondary);
+      font: inherit;
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+
+    .workspace-collapse-all:hover:not(:disabled) {
+      background: var(--color-bg-subtle);
+      color: var(--color-text-primary);
+    }
+
+    .workspace-collapse-all:disabled { opacity: 0.5; cursor: default; }
+
     .section-header {
       display: flex;
       align-items: center;

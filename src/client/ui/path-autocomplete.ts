@@ -78,7 +78,9 @@ export function attachPathAutocomplete(
       ? `${selected.path}/`
       : selected.path;
 
-    input.value = nextValue;
+    // Invoke the native setter so React detects the change on the controlled input.
+    const valueSetter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set;
+    valueSetter?.call(input, nextValue);
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
@@ -137,8 +139,8 @@ export function attachPathAutocomplete(
   input.addEventListener('path-autocomplete-hide', hide as EventListener);
 
   input.addEventListener('keydown', (e) => {
-    if ((e as KeyboardEvent).isComposing) return; // 输入法组词中的 Enter/方向键归输入法
-    const key = (e as KeyboardEvent).key;
+    const { key, isComposing, keyCode, metaKey, ctrlKey, altKey, shiftKey, repeat } = e as KeyboardEvent;
+    if (isComposing || keyCode === 229) return;
     if (!isVisible()) return;
 
     if (key === 'ArrowDown') {
@@ -162,7 +164,7 @@ export function attachPathAutocomplete(
     }
 
     if (key === 'Enter') {
-      if ((e as KeyboardEvent).metaKey || (e as KeyboardEvent).ctrlKey) {
+      if (metaKey || ctrlKey || altKey || shiftKey || repeat) {
         return;
       }
       e.preventDefault();

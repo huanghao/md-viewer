@@ -28,7 +28,7 @@ function EmptyWorkspace() {
   return (
     <div className="empty-workspace">
       <p>暂无工作区</p>
-      <p style={EMPTY_WORKSPACE_HINT}>在上方输入目录路径后回车添加</p>
+      <p style={EMPTY_WORKSPACE_HINT}>在上方输入目录路径，再点击「添加」</p>
     </div>
   );
 }

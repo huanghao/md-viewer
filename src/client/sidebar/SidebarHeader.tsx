@@ -15,8 +15,9 @@ export interface SidebarHeaderDeps {
 const DOUBLE_ESC_MS = 900;
 
 /** 普通 Enter（不含组合键与输入法合成中）：提交搜索或添加路径 */
-export function isPlainEnter(e: { key: string; ctrlKey: boolean; metaKey: boolean; isComposing: boolean }): boolean {
-  return e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey;
+export function isPlainEnter(e: { key: string; ctrlKey: boolean; metaKey: boolean; isComposing: boolean; shiftKey?: boolean; altKey?: boolean; keyCode?: number; repeat?: boolean }): boolean {
+  return e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey
+    && !e.shiftKey && !e.altKey && !e.repeat && e.keyCode !== 229;
 }
 
 /** 900ms 内连按两次 Esc 且搜索词未变：清空搜索 */
@@ -35,7 +36,7 @@ function placeholderFor(tab: SidebarTab): string {
   const kKey = isMac ? '⌘K' : 'Ctrl+K';
   if (tab === 'list') return `搜索已打开的文件 (${kKey})`;
   if (tab === 'focus') return `搜索最近文件 (${kKey})`;
-  return '搜索或输入路径（Enter补全，Cmd+Enter添加）';
+  return '搜索或输入路径';
 }
 
 export function SearchBox({ deps }: { deps: SidebarHeaderDeps }) {
@@ -101,27 +102,41 @@ export function SearchBox({ deps }: { deps: SidebarHeaderDeps }) {
   };
 
   return (
-    <div className="search-wrapper">
-      <span className="search-icon"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg></span>
-      <input
-        ref={inputRef}
-        type="text"
-        className="search-input"
-        id="searchInput"
-        placeholder={placeholderFor(tab)}
-        value={query}
-        onChange={(e) => handleChange(e.target.value)}
-        onKeyDown={handleKeyDown}
-      />
-      <button
-        type="button"
-        className="search-clear"
-        id="searchClear"
-        style={{ display: query ? 'block' : 'none' }}
-        onClick={clear}
-      >
-        ×
-      </button>
+    <div className="search-row">
+      <div className="search-wrapper">
+        <span className="search-icon"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg></span>
+        <input
+          ref={inputRef}
+          type="text"
+          className="search-input"
+          id="searchInput"
+          placeholder={placeholderFor(tab)}
+          value={query}
+          onChange={(e) => handleChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        <button
+          type="button"
+          className="search-clear"
+          id="searchClear"
+          style={{ display: query ? 'block' : 'none' }}
+          aria-label="清空"
+          onClick={clear}
+        >
+          ×
+        </button>
+      </div>
+      {tab === 'full' && (
+        <button
+          type="button"
+          className="search-submit"
+          disabled={!query.trim()}
+          onClick={submit}
+          title="提交当前输入（Cmd+Enter）"
+        >
+          {looksLikePathInput(query) ? '添加' : '搜索'}
+        </button>
+      )}
     </div>
   );
 }

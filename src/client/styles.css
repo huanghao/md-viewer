@@ -128,12 +128,33 @@
       flex-direction: column;
     }
     /* 搜索框 */
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+    .search-submit {
+      flex: none;
+      align-self: stretch;
+      padding: 0 8px;
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      color: var(--color-text-primary);
+      font: inherit;
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+    .search-submit:hover:not(:disabled) { background: var(--color-bg-subtle); }
+    .search-submit:disabled { color: var(--color-text-secondary); cursor: default; }
     .search-wrapper {
       position: relative;
       display: flex;
       align-items: center;
       margin: 0;
-      width: 100%;
+      flex: 1;
+      min-width: 0;
     }
     .search-icon {
       position: absolute;
@@ -144,6 +165,7 @@
     }
     .search-input {
       flex: 1;
+      min-width: 0;
       padding: 8px 30px 8px 30px;
       border: 1px solid var(--color-border-subtle);
       border-radius: var(--radius-md);

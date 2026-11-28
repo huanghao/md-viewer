@@ -85,6 +85,28 @@ describe('侧边栏搜索框', () => {
     await act(async () => root.unmount());
   });
 
+  it('工作区按钮提交当前输入，路径显示为添加', async () => {
+    const d = deps();
+    sidebarHeaderStore.setSnapshot({ tab: 'full', query: '' });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<SearchBox deps={d} />));
+    const button = host.querySelector<HTMLButtonElement>('.search-submit')!;
+    expect(button.disabled).toBe(true);
+
+    await act(async () => sidebarHeaderStore.setSnapshot({ tab: 'full', query: 'notes' }));
+    expect(button.textContent).toBe('搜索');
+    await act(async () => button.click());
+    expect(d.onSubmit).toHaveBeenCalledWith('notes');
+
+    await act(async () => sidebarHeaderStore.setSnapshot({ tab: 'full', query: '/tmp/notes.md' }));
+    expect(button.textContent).toBe('添加');
+    await act(async () => button.click());
+    expect(d.onSubmit).toHaveBeenCalledWith('/tmp/notes.md');
+    await act(async () => root.unmount());
+  });
+
   it('清空按钮通知 onQueryChange("")', async () => {
     const d = deps();
     sidebarHeaderStore.setSnapshot({ tab: 'focus', query: 'abc' });

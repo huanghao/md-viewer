@@ -12,7 +12,7 @@ import { addConfirmStore } from './add-confirm/store';
 import { renderSidebar, resetSidebarFileAnchor, requestSidebarRender } from './ui/sidebar';
 import { showSuccess, showError, showInfo } from './ui/toast';
 import { renderContent } from './content-renderer';
-import { isPdfPath, isUrlPath } from './content-renderer';
+import { isUrlPath } from './content-renderer';
 import { saveState } from './state';
 import { getDiffViewActive, closeDiffView } from './diff-view';
 import { updateToc, resetTocPanel } from './toc-manager';
@@ -22,7 +22,6 @@ export interface FileSwitcherDeps {
   onFileLoaded: (data: FileData, focus?: boolean) => Promise<void>;
   syncAnnotationsForCurrentFile: (force?: boolean) => void;
   updateToolbarButtons: () => Promise<void>;
-  evictPdfViewer: (filePath: string) => void;
 }
 
 let _deps: FileSwitcherDeps | null = null;
@@ -120,7 +119,7 @@ export async function handleSmartAddInput(path: string): Promise<void> {
   const result = await detectPathType(trimmed);
   const detectedPath = result.path || trimmed;
 
-  if (result.kind === 'md_file' || result.kind === 'html_file' || String(result.kind) === 'pdf_file') {
+  if (result.kind === 'md_file' || result.kind === 'html_file') {
     clearAddConfirm();
     await addFileByPath(detectedPath, true);
     return;
@@ -184,7 +183,7 @@ export async function switchFile(path: string) {
 
   // 懒加载：占位 entry 的 content 为空时，先拉内容再渲染
   const entry = state.sessionFiles.get(path);
-  if (entry && !entry.content && !entry.isMissing && !isPdfPath(path)) {
+  if (entry && !entry.content && !entry.isMissing) {
     const fileData = await loadFile(path, true);
     if (fileData) {
       entry.content = fileData.content;
@@ -198,7 +197,7 @@ export async function switchFile(path: string) {
   }
 
   renderContent();
-  if (!isPdfPath(path)) updateToc(path);
+  updateToc(path);
   deps.syncAnnotationsForCurrentFile(true);
   await deps.updateToolbarButtons();
 }
@@ -206,7 +205,6 @@ export async function switchFile(path: string) {
 // 移除文件（关闭标签页和从列表删除是同一个操作）
 export function removeFileHandler(path: string) {
   const deps = getDeps();
-  if (isPdfPath(path)) deps.evictPdfViewer(path);
   removeFileFromState(path);
   if (state.currentFile) {
     // Reuse switchFile so lazy-loading triggers for session files with empty content.

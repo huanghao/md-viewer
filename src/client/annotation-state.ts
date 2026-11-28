@@ -21,8 +21,6 @@ export interface Annotation {
   status?: 'anchored' | 'unanchored' | 'resolved';
   confidence?: number;
   thread?: AnnotationThreadItem[];
-  /** PDF only: bounding box in PDF coordinate system (pt, unscaled) */
-  rectCoords?: { x1: number; y1: number; x2: number; y2: number };
 }
 
 export interface AnnotationThreadItem {

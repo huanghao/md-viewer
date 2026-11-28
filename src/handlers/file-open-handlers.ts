@@ -1,7 +1,7 @@
 import { basename, extname, resolve } from "path";
 import { existsSync, statSync } from "fs";
 import type { Context } from "hono";
-import { fetchRemoteMarkdown, getLastModified, isUrl, log, readMarkdownFile } from "../utils.ts";
+import { fetchRemoteMarkdown, getLastModified, isPdf, isUrl, log, readMarkdownFile } from "../utils.ts";
 import { broadcastFileOpened } from "../sse.ts";
 import { watchFile } from "../file-watcher.ts";
 import { getGitCreatedAt } from "./file-utils.ts";
@@ -46,6 +46,7 @@ export async function handleOpenFile(c: Context) {
   }
 
   const resolvedPath = resolve(path);
+  if (isPdf(resolvedPath)) return c.json({ error: "不支持预览 PDF 文件" }, 415);
 
   if (!existsSync(resolvedPath)) {
     return c.json({ error: "文件不存在" }, 404);

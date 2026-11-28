@@ -87,14 +87,12 @@ describe('TocPanel 渲染', () => {
     cleanup();
   });
 
-  it('加载中、无目录、出错三种占位', () => {
+  it('显示加载中和无目录两种占位', () => {
     mount();
     act(() => tocStore.setLoading());
     expect(container.querySelector('.toc-empty')?.textContent).toBe('加载中…');
     act(() => tocStore.setEmpty());
     expect(container.querySelector('.toc-empty')?.textContent).toBe('无目录');
-    act(() => tocStore.setError('bad'));
-    expect(container.querySelector('.toc-error-detail')?.textContent).toBe('bad');
     cleanup();
   });
 

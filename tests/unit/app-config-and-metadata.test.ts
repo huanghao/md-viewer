@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { pickPdfDefaultScale } from '../../src/client/app-config';
 import { applyCreatedTimes } from '../../src/client/file-metadata';
-
-describe('pickPdfDefaultScale', () => {
-  it('读取正数缩放，其它情况返回 null', () => {
-    expect(pickPdfDefaultScale({ pdf: { defaultScale: 1.5 } })).toBe(1.5);
-    expect(pickPdfDefaultScale({ pdf: { defaultScale: 0 } })).toBeNull();
-    expect(pickPdfDefaultScale({ pdf: { defaultScale: 'big' as any } })).toBeNull();
-    expect(pickPdfDefaultScale({})).toBeNull();
-    expect(pickPdfDefaultScale(null)).toBeNull();
-  });
-});
 
 describe('applyCreatedTimes', () => {
   it('只填充缺失字段，已有值不覆盖，返回是否变化', () => {

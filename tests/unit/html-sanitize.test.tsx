@@ -26,7 +26,7 @@ describe('sanitizeHtml', () => {
     expect(out).toContain('<p>a</p>');
   });
 
-  it('危险协议的链接与图片被移除，http 与 pdf 保留', () => {
+  it('危险协议的链接与图片被移除，仅保留允许的协议', () => {
     const out = sanitizeHtml(
       '<a href="javascript:alert(1)">x</a>' +
       '<a href="java\tscript:alert(2)">y</a>' +
@@ -37,7 +37,7 @@ describe('sanitizeHtml', () => {
     );
     expect(out).not.toContain('javascript');
     expect(out).toContain('href="https://example.com"');
-    expect(out).toContain('href="pdf:///a/b.pdf#page=2"');
+    expect(out).not.toContain('href="pdf:///a/b.pdf#page=2"');
     expect(out).not.toContain('svg+xml');
     expect(out).toContain('src="https://example.com/a.png"');
   });

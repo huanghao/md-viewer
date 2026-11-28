@@ -179,7 +179,7 @@ SVG 规范：16×16px，线宽 1.5px，线性风格。
 |------|---------|---------|
 | `#57606a` | 37 | 绝大多数 UI 标签、按钮文字、次要文字 |
 | `#6b7280` | 19 | 辅助区域（设置、监控面板）的次要文字，与 #57606a 混用 |
-| `#8b949e` | 5 | 更弱的提示文字：翻译空状态、翻译原文、resolved 批注边框 |
+| `#8b949e` | 5 | 更弱的提示文字：resolved 批注边框 |
 | `#9ca3af` | 7 | 最弱的占位/辅助文字：文件元信息、字号按钮、监控时间戳 |
 
 **修改方案**：合并为 2 档语义色：
@@ -390,15 +390,11 @@ HTML 初始时注入两个 `<style>` 标签（`html.ts` 第 68-69 行），默�
 
 | 场景 | 动画 | 顶部留白 | 实现 |
 |------|------|----------|------|
-| PDF：TOC 页跳转 | `smooth` | 100px | `scrollToPage` → `container.scrollTo` |
-| PDF：翻译条目跳转 | `smooth` | 100px | `scrollToBlockY` → `container.scrollTo` |
-| PDF：批注跳转 | `smooth` | 100px | `jumpToAnnotation` → `content.scrollTo` |
 | MD：TOC 标题跳转 | `instant` | 90px | `jumpToMdHeading` → `content.scrollTo` |
 | Diff 块导航（N/P） | `smooth` | 居中 | `scrollIntoView block:'center'` |
 | 页内查找（Cmd+G） | `smooth` | 居中 | `scrollIntoView block:'center'` |
 
 **设计原则：**
-- PDF 跳转统一用 `smooth`，留白 100px（目标出现在视口上方约 1/5 处）
 - MD TOC 用 `instant`（长文档 smooth 动画过长，体感卡顿）
 - Diff / 查找用 `center`（需要看上下文，居中更合适）
 - 所有偏移基于 `#content` 的 `scrollTop`，不需要减工具栏高度（`#content` 本身已在工具栏下方）

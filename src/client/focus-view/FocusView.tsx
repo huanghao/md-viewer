@@ -12,7 +12,6 @@ export interface FocusViewDeps {
 
 const TYPE_OPTIONS: Array<{ ext: string; label: string }> = [
   { ext: 'md', label: 'MD' },
-  { ext: 'pdf', label: 'PDF' },
   { ext: 'html', label: 'HTML' },
   { ext: 'json', label: 'JSON' },
 ];

@@ -134,6 +134,8 @@ describe('pruneDeadFeatureStorageKeys', () => {
     // 历史遗留格式（旧版翻译功能用过的 key 结构，前缀不是 "translate:" 而是 "translation:"）
     storage.setItem('md-viewer:translation:/a.pdf:1:4238', '{}');
     storage.setItem('md-viewer:memory-monitor-tab', 'memory');
+    storage.setItem('md-viewer:pdf-zoom:/a.pdf', '1.5');
+    storage.setItem('md-viewer:pdf-scroll:/a.pdf', '100');
 
     pruneDeadFeatureStorageKeys();
 
@@ -154,7 +156,6 @@ describe('pruneDeadFeatureStorageKeys', () => {
 
   it('keeps keys belonging to features that are still alive', () => {
     storage.setItem('md-viewer:config', '{}');
-    storage.setItem('md-viewer:pdf-zoom:/a.pdf', '1.5');
     storage.setItem('md-viewer:annotation-density', 'simple');
     storage.setItem('md-viewer:annotation-panel-open', '1'); // 全局版，容易和 -by-file 那条混淆，不该被清
     storage.setItem('md-viewer:toc-open', '1');
@@ -165,26 +166,21 @@ describe('pruneDeadFeatureStorageKeys', () => {
       'md-viewer:annotation-density',
       'md-viewer:annotation-panel-open',
       'md-viewer:config',
-      'md-viewer:pdf-zoom:/a.pdf',
       'md-viewer:toc-open',
     ]);
   });
 });
 
 describe('pruneStalePerFileStorage', () => {
-  it('removes pdf-zoom/pdf-scroll keys for files no longer in the session (历史遗留)', () => {
-    storage.setItem('md-viewer:pdf-zoom:/open.pdf', '1.5');
-    storage.setItem('md-viewer:pdf-scroll:/open.pdf', '100');
-    storage.setItem('md-viewer:pdf-zoom:/closed-long-ago.pdf', '2');
-    storage.setItem('md-viewer:pdf-scroll:/closed-long-ago.pdf', '50');
-    storage.setItem('md-viewer:config', '{}'); // 非 per-file key，不受影响
+  it('removes tray drafts for files no longer in the session', () => {
+    storage.setItem('md-viewer:agent-tray:/open.md', '[]');
+    storage.setItem('md-viewer:agent-tray:/closed.md', '[]');
+    storage.setItem('md-viewer:config', '{}');
 
-    pruneStalePerFileStorage(['/open.pdf']);
+    pruneStalePerFileStorage(['/open.md']);
 
-    expect(storage.getItem('md-viewer:pdf-zoom:/open.pdf')).toBe('1.5');
-    expect(storage.getItem('md-viewer:pdf-scroll:/open.pdf')).toBe('100');
-    expect(storage.getItem('md-viewer:pdf-zoom:/closed-long-ago.pdf')).toBeNull();
-    expect(storage.getItem('md-viewer:pdf-scroll:/closed-long-ago.pdf')).toBeNull();
+    expect(storage.getItem('md-viewer:agent-tray:/open.md')).toBe('[]');
+    expect(storage.getItem('md-viewer:agent-tray:/closed.md')).toBeNull();
     expect(storage.getItem('md-viewer:config')).toBe('{}');
   });
 });

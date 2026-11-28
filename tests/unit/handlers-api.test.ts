@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, join, resolve } from 'path';
+import { Hono } from 'hono';
+import { registerSessionRoutes } from '../../src/routes/session';
 import {
   handleDeleteAnnotation,
   handleDetectPath,
@@ -9,6 +11,7 @@ import {
   handleGetAnnotations,
   handleGetFile,
   handleGetFiles,
+  handleOpenFile,
   handleInferWorkspace,
   handlePathSuggestions,
   handleReplyAnnotation,
@@ -19,8 +22,6 @@ import {
   handleUnwatchFile,
   handleWorkspaceIndexStats,
   handleWorkspaceSearch,
-  handleGetPdfToc,
-  handlePutPdfToc,
   scanCache,
 } from '../../src/handlers';
 import { closeWatcher, getWatchedFileCountForTesting } from '../../src/file-watcher';
@@ -191,7 +192,7 @@ describe('handlers — path and workspace APIs', () => {
     writeFileSync(pdfPath, 'pdf');
 
     const urlResponse = await handleDetectPath(makeContext({ body: { path: 'https://example.com/a.pdf' } }));
-    expect(await readJson(urlResponse)).toMatchObject({ kind: 'pdf_file', isUrl: true, ext: '.pdf' });
+    expect(await readJson(urlResponse)).toMatchObject({ kind: 'invalid', isUrl: true, ext: '.pdf' });
 
     const missingResponse = await handleDetectPath(makeContext({ body: { path: join(tempRoot, 'none.md') } }));
     expect(await readJson(missingResponse)).toMatchObject({ kind: 'not_found', path: join(tempRoot, 'none.md') });
@@ -200,7 +201,18 @@ describe('handlers — path and workspace APIs', () => {
     expect(await readJson(dirResponse)).toMatchObject({ kind: 'directory', path: resolve(tempRoot) });
 
     const fileResponse = await handleDetectPath(makeContext({ body: { path: pdfPath } }));
-    expect(await readJson(fileResponse)).toMatchObject({ kind: 'pdf_file', path: resolve(pdfPath), ext: '.pdf' });
+    expect(await readJson(fileResponse)).toMatchObject({ kind: 'invalid', path: resolve(pdfPath), ext: '.pdf' });
+  });
+
+  it('does not preview or list local PDF files', async () => {
+    const path = join(tempRoot, 'paper.PDF');
+    writeFileSync(path, '%PDF-1.7');
+    const read = await handleGetFile(makeContext({ url: 'http://localhost/?path=' + encodeURIComponent(path) }));
+    expect(read.status).toBe(415);
+    const opened = await handleOpenFile(makeContext({ body: { path, focus: true } }));
+    expect(opened.status).toBe(415);
+    const listed = await handleGetFiles(makeContext({ url: 'http://localhost/?dir=' + encodeURIComponent(tempRoot) }));
+    expect((await readJson(listed)).files).not.toContainEqual({ path, name: 'paper.PDF' });
   });
 
   it('handleInferWorkspace walks up to the nearest .git directory', async () => {
@@ -449,23 +461,12 @@ describe('handlers — annotation APIs', () => {
   });
 });
 
-describe('handlers — pdf toc cache', () => {
-  it('按 PDF 路径存取目录，写入位置在数据目录而不是 PDF 旁边', async () => {
-    const pdf = join(tempRoot, 'a.pdf');
-    const miss = await handleGetPdfToc(makeContext({ url: `http://localhost/?path=${encodeURIComponent(pdf)}` }));
-    expect(miss.status).toBe(404);
-
-    const toc = [{ title: 'Intro', level: 1, pageNum: 1, children: [] }];
-    const put = await handlePutPdfToc(makeContext({ body: { path: pdf, toc } }));
-    expect(put.status).toBe(200);
-    expect(existsSync(pdf + '.toc.json')).toBe(false);
-
-    const hit = await handleGetPdfToc(makeContext({ url: `http://localhost/?path=${encodeURIComponent(pdf)}` }));
-    expect(await readJson(hit)).toEqual({ toc });
-  });
-
-  it('拒绝缺少参数或 toc 不是数组的写入', async () => {
-    const res = await handlePutPdfToc(makeContext({ body: { path: '/x.pdf', toc: 'nope' } }));
-    expect(res.status).toBe(400);
+describe('client config compatibility', () => {
+  it('keeps the CLI server probe available without preview settings', async () => {
+    const app = new Hono();
+    registerSessionRoutes(app);
+    const response = await app.request('/api/config');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({});
   });
 });

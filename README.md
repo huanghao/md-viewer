@@ -1,18 +1,18 @@
 # MD Viewer
 
-Local Markdown/PDF/HTML reading tool with file watching, workspace navigation, tabs, and SQLite-backed annotations.
+Local Markdown/HTML reading tool with file watching, workspace navigation, tabs, and SQLite-backed annotations.
 
 ## Current Features
 
-- Open local Markdown, HTML, text-like files, and PDF files through `mdv <FILE>` or the browser UI.
+- Open local Markdown, HTML, and text-like files through `mdv <FILE>` or the browser UI.
 - Maintain opened tabs and session state in the browser.
 - Detect external file changes and show refresh/diff state for opened files.
 - Browse configured workspaces with tree view, path autocomplete, quick open, and workspace file search.
 - Use a lightweight Go workspace scanner daemon for long-running indexing when started by app-nanny.
-- Add text annotations, replies, status changes, quick comments, and PDF annotations backed by local SQLite.
-- Render Markdown with TOC, search, diff, zoom, code highlighting, KaTeX, Mermaid, and PDF.js support.
+- Add text annotations, replies, status changes, and quick comments backed by local SQLite.
+- Render Markdown with TOC, search, diff, zoom, code highlighting, KaTeX, and Mermaid.
 
-Removed features are not part of the current product: chat, todo, RAG/vector search, translation, agent monitor, and external sync flows.
+Removed features are not part of the current product: chat, todo, RAG/vector search, translation, PDF preview, agent monitor, and external sync flows.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ Removed features are not part of the current product: chat, todo, RAG/vector sea
 | Go (scanner) | 1.23 (`go.mod`; fsnotify needs it) | 1.27 with `-lang` floor checks and `go test -race` |
 | Platforms | macOS | Linux and Windows not verified (Go daemon uses a unix socket) |
 
-Browser-side libraries (marked, Mermaid, KaTeX, highlight.js, PDF.js) load from jsdelivr with pinned versions, so a first run needs network access. Dependency policy: `~/workspace/dotclaude/notes/dependency-policy.md`.
+Browser-side libraries (marked, Mermaid, KaTeX, highlight.js) load from jsdelivr with pinned versions, so a first run needs network access. Dependency policy: `~/workspace/dotclaude/notes/dependency-policy.md`.
 
 ## Development
 

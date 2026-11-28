@@ -602,7 +602,7 @@ function countMarkdownFiles(node: FileTreeNode): number {
 ├─────────────────────────────────────┤
 │ 📁 file:///Users/username/Documents │  ← 路径补全
 │ 📁 file:///Users/username/Downloads │
-│ 🕐 file:///Users/username/Doc.pdf   │  ← 历史记录
+│ 🕐 file:///Users/username/Doc.md    │  ← 历史记录
 └─────────────────────────────────────┘
 ```
 

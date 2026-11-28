@@ -29,7 +29,6 @@ function deps(over: Partial<ToolbarDeps> = {}): ToolbarDeps {
     onZoomIn: mock(() => {}),
     onZoomOut: mock(() => {}),
     onZoomCommit: mock((_raw: string) => {}),
-    onPdfMode: mock((_mode) => {}),
     onSettings: mock(() => {}),
     ...over,
   };
@@ -71,20 +70,6 @@ describe('工具栏', () => {
 
     await act(async () => toolbarStore.setDiff({ visible: false, active: false }));
     await act(async () => toolbarStore.setRefreshVisible(false));
-    await act(async () => root.unmount());
-  });
-
-  it('PDF 模式按钮只在 PDF 时显示，并高亮当前模式', async () => {
-    const { host, root } = await mount(deps());
-    const select = byId<HTMLElement>(host, 'pdfModeSelectBtn');
-    const annotate = byId<HTMLElement>(host, 'pdfModeAnnotateBtn');
-    expect(select.style.display).toBe('none');
-
-    await act(async () => toolbarStore.setPdf(true, 'annotate'));
-    expect(select.style.display).toBe('');
-    expect(annotate.classList.contains('is-active')).toBe(true);
-    expect(select.classList.contains('is-active')).toBe(false);
-    await act(async () => toolbarStore.setPdf(false, 'annotate'));
     await act(async () => root.unmount());
   });
 

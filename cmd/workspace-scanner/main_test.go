@@ -68,6 +68,20 @@ func TestScanWorkspaceTreeRespectsLocalAndGlobalIgnore(t *testing.T) {
 	}
 }
 
+func TestScanWorkspaceTreeExcludesPDF(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "paper.PDF"))
+	writeFile(t, filepath.Join(root, "notes.md"))
+
+	tree, err := scanWorkspaceTree(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasChild(tree, "paper.PDF") || !hasChild(tree, "notes.md") {
+		t.Fatalf("expected only supported text files, got %+v", tree.Children)
+	}
+}
+
 func TestScanWorkspaceTreeReportsLargeDirectoryWarning(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := t.TempDir()

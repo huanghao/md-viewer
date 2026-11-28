@@ -13,7 +13,7 @@ import {
 import { showWarning } from './ui/toast';
 import { fileTreeEquals } from './utils/file-tree-equal';
 
-const FILE_TREE_CACHE_KEY = 'md-viewer:fileTreeCache';
+const FILE_TREE_CACHE_KEY = 'md-viewer:fileTreeCache:v2';
 
 // 熔断告警只在每个路径第一次出现时提示一次，避免轮询扫描反复弹同一个提示
 const warnedExplodedPaths = new Set<string>();

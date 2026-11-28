@@ -2,10 +2,9 @@ import type { AppState, FileInfo, FileData } from './types';
 import { unwatchFile } from './api/files';
 import { createReactive, subscribeReactive } from './utils/reactive';
 import { loadConfig } from './config';
-import { storageGet, storageSet, storageRemove } from './utils/storage';
+import { storageGet, storageSet } from './utils/storage';
 import { recordSignal } from './utils/focus-signals';
 import { fuzzyMatch } from './utils/fuzzy-search';
-import { pdfZoomKey, pdfScrollKey } from './zoom';
 import {
   clearListDiff,
   clearWorkspacePathMissing,
@@ -38,13 +37,6 @@ export { subscribeReactive as subscribeState };
 // 状态持久化
 const STORAGE_KEY = 'md-viewer:openFiles';
 const MAX_FILES = 100; // 最大保存文件数量（LRU 限制）
-
-// 文件彻底离开会话（关闭 tab / 被 LRU 淘汰）时，一并清掉它专属的 localStorage 条目
-// （PDF 缩放/滚动位置），否则这些 key 会随着历史打开过的文件数量无限累积。
-function clearPerFileStorage(path: string): void {
-  storageRemove(pdfZoomKey(path));
-  storageRemove(pdfScrollKey(path));
-}
 
 export function getSessionFile(path: string): FileInfo | undefined {
   return state.sessionFiles.get(path);
@@ -107,7 +99,6 @@ function cleanupOldFiles(): void {
   state.tabOrder = state.tabOrder.filter(p => keepPaths.has(p));
   for (const path of removedPaths) {
     unwatchFile(path);
-    clearPerFileStorage(path);
   }
 
   console.log(`已清理 ${sortedFiles.length - MAX_FILES} 个旧文件`);
@@ -123,6 +114,8 @@ export async function restoreState(loadFile: (path: string, silent: boolean) => 
 
     // 用 localStorage 里的元数据直接占位，不发网络请求
     for (const [path, fileInfo] of data.files) {
+      const pathname = /^https?:\/\//i.test(path) ? path.split(/[?#]/, 1)[0] : path;
+      if (/\.pdf$/i.test(pathname)) continue;
       state.sessionFiles.set(path, {
         path: fileInfo.path || path,
         name: fileInfo.name || path.split('/').pop() || path,
@@ -235,7 +228,6 @@ export function removeFile(path: string): void {
   state.sessionFiles.delete(path);
   state.tabOrder = state.tabOrder.filter(p => p !== path);
   unwatchFile(path);
-  clearPerFileStorage(path);
   clearListDiff(path);
   clearWorkspacePathMissing(path);
   if (state.currentFile === path) {

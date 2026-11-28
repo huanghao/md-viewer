@@ -11,7 +11,6 @@ import './styles.css';
 import './otel';
 
 export { applyTheme, renderAll, scrollContentToTop } from './app-actions';
-export { pdfViewerRegistry, currentPdfBridgeRef, PDF_IDLE_TIMEOUT_MS, PDF_MODE_KEY } from './pdf-registry';
 export {
   SIDEBAR_WIDTH_STORAGE_KEY,
   SIDEBAR_DEFAULT_WIDTH,

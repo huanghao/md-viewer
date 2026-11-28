@@ -1,4 +1,4 @@
-export const DEFAULT_FOCUS_ACTIVE_TYPES = ['md', 'pdf'] as const;
+export const DEFAULT_FOCUS_ACTIVE_TYPES = ['md'] as const;
 
 export function normalizeFocusFileType(ext: string): string {
   if (ext === 'markdown') return 'md';
@@ -9,7 +9,7 @@ export function normalizeFocusFileType(ext: string): string {
 
 export function sanitizeFocusActiveTypes(value: unknown): string[] {
   if (!Array.isArray(value)) return [...DEFAULT_FOCUS_ACTIVE_TYPES];
-  const next = Array.from(new Set(value.filter((v): v is string => typeof v === 'string' && v.length > 0)));
+  const next = Array.from(new Set(value.filter((v): v is string => typeof v === 'string' && v.length > 0 && v !== 'pdf')));
   return next.length > 0 ? next : [...DEFAULT_FOCUS_ACTIVE_TYPES];
 }
 

@@ -85,7 +85,7 @@ describe("workspace tree expansion persistence", () => {
 
   test("remove workspace also clears its cached file tree entry", () => {
     const wsId = "ws-tree-cache-remove";
-    localStorage.setItem("md-viewer:fileTreeCache", JSON.stringify({
+    localStorage.setItem("md-viewer:fileTreeCache:v2", JSON.stringify({
       [wsId]: { name: "repo", path: "/repo", type: "directory", children: [] },
       "ws-other": { name: "other", path: "/other", type: "directory", children: [] },
     }));
@@ -97,7 +97,7 @@ describe("workspace tree expansion persistence", () => {
 
     removeWorkspace(wsId);
 
-    const cache = JSON.parse(localStorage.getItem("md-viewer:fileTreeCache") ?? "{}");
+    const cache = JSON.parse(localStorage.getItem("md-viewer:fileTreeCache:v2") ?? "{}");
     expect(cache[wsId]).toBeUndefined();
     expect(cache["ws-other"]).toBeDefined();
   });
@@ -121,7 +121,7 @@ describe("workspace tree expansion persistence", () => {
     state.config.workspaces = [
       { id: "ws-collapsed", name: "repo-a", path: "/repo-a", isExpanded: false },
     ];
-    localStorage.setItem("md-viewer:fileTreeCache", JSON.stringify({
+    localStorage.setItem("md-viewer:fileTreeCache:v2", JSON.stringify({
       "ws-collapsed": {
         name: "repo-a",
         path: "/repo-a",

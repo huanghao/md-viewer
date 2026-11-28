@@ -51,12 +51,11 @@ describe('focus type filter — extension normalization', () => {
 describe('focus type filter — default active types', () => {
   const DEFAULT_ACTIVE = new Set(DEFAULT_FOCUS_ACTIVE_TYPES);
 
-  it('config 默认保存 md/pdf', () => {
-    expect(defaultConfig.focusActiveTypes).toEqual(['md', 'pdf']);
+  it('config 默认保存 md', () => {
+    expect(defaultConfig.focusActiveTypes).toEqual(['md']);
   });
 
   it('md 默认开启', () => expect(DEFAULT_ACTIVE.has('md')).toBe(true));
-  it('pdf 默认开启', () => expect(DEFAULT_ACTIVE.has('pdf')).toBe(true));
   it('html 默认关闭', () => expect(DEFAULT_ACTIVE.has('html')).toBe(false));
   it('json 默认关闭', () => expect(DEFAULT_ACTIVE.has('json')).toBe(false));
 });
@@ -64,13 +63,13 @@ describe('focus type filter — default active types', () => {
 // 测试 toggle 语义（不依赖 DOM，纯 Set 逻辑）
 describe('focus type filter — toggle logic', () => {
   it('关闭一个已开启的类型', () => {
-    const result = new Set(toggleFocusActiveType(new Set(['md', 'pdf']), 'pdf'));
-    expect(result.has('pdf')).toBe(false);
+    const result = new Set(toggleFocusActiveType(new Set(['md', 'html']), 'html'));
+    expect(result.has('html')).toBe(false);
     expect(result.has('md')).toBe(true);
   });
 
   it('开启一个已关闭的类型', () => {
-    const result = new Set(toggleFocusActiveType(new Set(['md', 'pdf']), 'json'));
+    const result = new Set(toggleFocusActiveType(new Set(['md', 'html']), 'json'));
     expect(result.has('json')).toBe(true);
   });
 
@@ -82,20 +81,20 @@ describe('focus type filter — toggle logic', () => {
 });
 
 describe('focus type filter — persistence shape', () => {
-  it('old configs without active types fall back to md/pdf', () => {
-    expect(sanitizeFocusActiveTypes(undefined)).toEqual(['md', 'pdf']);
+  it('old configs without active types fall back to md', () => {
+    expect(sanitizeFocusActiveTypes(undefined)).toEqual(['md']);
   });
 
   it('empty saved active types are rejected so the view never hides everything', () => {
-    expect(sanitizeFocusActiveTypes([])).toEqual(['md', 'pdf']);
+    expect(sanitizeFocusActiveTypes([])).toEqual(['md']);
   });
 
-  it('deduplicates saved active types', () => {
-    expect(sanitizeFocusActiveTypes(['md', 'pdf', 'pdf'])).toEqual(['md', 'pdf']);
+  it('deduplicates saved types and skips the retired PDF filter', () => {
+    expect(sanitizeFocusActiveTypes(['md', 'html', 'html', 'pdf'])).toEqual(['md', 'html']);
   });
 
   it('compares active type arrays by value', () => {
-    expect(sameFocusActiveTypes(['md', 'pdf'], ['md', 'pdf'])).toBe(true);
-    expect(sameFocusActiveTypes(['pdf', 'md'], ['md', 'pdf'])).toBe(false);
+    expect(sameFocusActiveTypes(['md', 'html'], ['md', 'html'])).toBe(true);
+    expect(sameFocusActiveTypes(['html', 'md'], ['md', 'html'])).toBe(false);
   });
 });

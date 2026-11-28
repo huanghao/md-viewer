@@ -9,12 +9,11 @@
 ## 长期文档
 
 - [design/](./design/) — 架构语义、状态模型、核心交互约束
-- [reference/](./reference/) — 运行手册、PDF 专题、发布检查等参考文档
+- [reference/](./reference/) — 运行手册、发布检查等参考文档
 - [testing/](./testing/) — 测试计划和手工验证说明
 
 ## 快速入口
 
 - 状态边界：[Session vs Workspace](./reference/state-model-session-vs-workspace.md)
-- PDF 内部机制：[PDF viewer internals](./reference/pdf-viewer-internals.md)
 - 评论存储：[Annotation 存储与锚点](./design/20260304-annotation-storage-and-anchoring.md)
 - 视觉约束：[视觉设计标准](./design/visual-design-standard.md)

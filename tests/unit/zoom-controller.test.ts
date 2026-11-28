@@ -4,11 +4,8 @@ import {
   zoomIn,
   zoomOut,
   setZoomFromInput,
-  getPdfZoom,
-  setPdfZoomValue,
   updateZoomDisplay,
 } from '../../src/client/zoom-controller';
-import { PDF_ZOOM_DEFAULT } from '../../src/client/zoom';
 import { toolbarStore } from '../../src/client/toolbar/store';
 
 class MemoryStorage implements Storage {
@@ -38,13 +35,6 @@ Object.defineProperty((globalThis as any).document, 'activeElement', {
   configurable: true,
 });
 
-function makeDeps(currentFile?: string, viewer?: { setScale: ReturnType<typeof mock> }) {
-  return {
-    getCurrentFile: () => currentFile,
-    getPdfViewer: mock((_: string) => viewer ?? null),
-  };
-}
-
 beforeEach(() => {
   storage.clear();
   setPropertyMock.mockReset();
@@ -54,32 +44,21 @@ beforeEach(() => {
   activeElement = null;
 });
 
-describe('getPdfZoom', () => {
-  it('returns PDF_ZOOM_DEFAULT when no stored value', () => {
-    expect(getPdfZoom('/test.pdf')).toBe(PDF_ZOOM_DEFAULT);
-  });
-
-  it('returns stored value', () => {
-    storage.setItem('md-viewer:pdf-zoom:/test.pdf', '2');
-    expect(getPdfZoom('/test.pdf')).toBe(2);
-  });
-});
-
 describe('initZoom', () => {
   it('reads fontScale from storage', () => {
     storage.setItem('fontScale', '1.5');
-    initZoom(makeDeps());
+    initZoom();
     expect(setPropertyMock).toHaveBeenCalledWith('--font-scale', '1.5');
   });
 
   it('defaults to 1.0 when no stored value', () => {
-    initZoom(makeDeps());
+    initZoom();
     expect(setPropertyMock).toHaveBeenCalledWith('--font-scale', '1');
   });
 });
 
 describe('zoomIn / zoomOut (MD mode)', () => {
-  beforeEach(() => initZoom(makeDeps('/test.md')));
+  beforeEach(() => initZoom());
 
   it('zoomIn increases fontScale by 0.25', () => {
     setPropertyMock.mockReset();
@@ -95,7 +74,7 @@ describe('zoomIn / zoomOut (MD mode)', () => {
 });
 
 describe('setZoomFromInput (MD mode)', () => {
-  beforeEach(() => initZoom(makeDeps('/test.md')));
+  beforeEach(() => initZoom());
 
   it('sets zoom from percent string', () => {
     setPropertyMock.mockReset();
@@ -122,67 +101,16 @@ describe('setZoomFromInput (MD mode)', () => {
   });
 });
 
-describe('zoomIn / zoomOut (PDF mode)', () => {
-  it('zoomIn calls getPdfViewer().setScale with clamped value', async () => {
-    const setScale = mock(() => Promise.resolve());
-    const deps = makeDeps('/test.pdf', { setScale });
-    initZoom(deps);
-    zoomIn();
-    await new Promise(r => setTimeout(r, 350));
-    expect(setScale).toHaveBeenCalled();
-    const [scale] = (setScale as any).mock.calls[0];
-    expect(scale).toBeGreaterThan(PDF_ZOOM_DEFAULT);
-  });
-
-  it('zoomOut calls getPdfViewer().setScale with clamped value', async () => {
-    const setScale = mock(() => Promise.resolve());
-    const deps = makeDeps('/test.pdf', { setScale });
-    initZoom(deps);
-    zoomOut();
-    await new Promise(r => setTimeout(r, 350));
-    expect(setScale).toHaveBeenCalled();
-    const [scale] = (setScale as any).mock.calls[0];
-    expect(scale).toBeLessThan(PDF_ZOOM_DEFAULT);
-  });
-});
-
-describe('setPdfZoomValue', () => {
-  it('writes to storage immediately', () => {
-    const deps = makeDeps('/test.pdf');
-    initZoom(deps);
-    setPdfZoomValue('/test.pdf', 2.0);
-    expect(getPdfZoom('/test.pdf')).toBe(2.0);
-  });
-
-  it('debounces viewer.setScale call', async () => {
-    const setScale = mock(() => Promise.resolve());
-    const deps = makeDeps('/test.pdf', { setScale });
-    initZoom(deps);
-    setPdfZoomValue('/test.pdf', 2.0);
-    expect(setScale).not.toHaveBeenCalled();
-    await new Promise(r => setTimeout(r, 350));
-    expect(setScale).toHaveBeenCalledWith(2.0);
-  });
-});
-
 describe('updateZoomDisplay', () => {
   it('shows MD percentage in toolbar store', () => {
-    initZoom(makeDeps('/test.md'));
+    initZoom();
     updateZoomDisplay();
     expect(toolbarStore.getState().zoomText).toBe('100%');
   });
 
-  it('shows PDF percentage in toolbar store', () => {
-    const deps = makeDeps('/test.pdf');
-    initZoom(deps);
-    storage.setItem('md-viewer:pdf-zoom:/test.pdf', '2');
-    updateZoomDisplay();
-    expect(toolbarStore.getState().zoomText).toBe('200%');
-  });
-
   it('updates store even when input is focused (the toolbar keeps the draft)', () => {
     activeElement = mockInput;
-    initZoom(makeDeps('/test.md'));
+    initZoom();
     updateZoomDisplay();
     expect(toolbarStore.getState().zoomText).toBe('100%');
   });
@@ -191,54 +119,21 @@ describe('updateZoomDisplay', () => {
     const blurMock = mock();
     const focusedInput = { id: 'fontScaleInput', value: 'typing...', blur: blurMock };
     activeElement = focusedInput;
-    initZoom(makeDeps('/test.md'));
+    initZoom();
     updateZoomDisplay(true);
     expect(toolbarStore.getState().zoomText).toBe('100%');
     expect(blurMock).toHaveBeenCalled();
   });
 
-  it('force=true on file switch shows new file zoom', () => {
-    const deps = makeDeps('/test.pdf');
-    initZoom(deps);
-    storage.setItem('md-viewer:pdf-zoom:/test.pdf', '1.75');
-    updateZoomDisplay(true);
-    expect(toolbarStore.getState().zoomText).toBe('175%');
-  });
 });
 
 describe('applyFontScale', () => {
   it('sets --font-scale CSS variable and persists to storage', () => {
-    initZoom(makeDeps('/test.md'));
+    initZoom();
     setPropertyMock.mockReset();
     storage.clear();
     zoomIn();
     expect(setPropertyMock).toHaveBeenCalledWith('--font-scale', '1.25');
     expect(storage.getItem('fontScale')).toBe('1.25');
-  });
-});
-
-describe('PDF zoom clamping', () => {
-  it('zoomIn clamps at PDF_ZOOM_MAX', async () => {
-    const setScale = mock(() => Promise.resolve());
-    const deps = makeDeps('/test.pdf', { setScale });
-    initZoom(deps);
-    // set current zoom to max
-    storage.setItem('md-viewer:pdf-zoom:/test.pdf', '3'); // PDF_ZOOM_MAX = 3.0
-    zoomIn();
-    await new Promise(r => setTimeout(r, 350));
-    const [scale] = (setScale as any).mock.calls[0];
-    expect(scale).toBeLessThanOrEqual(3.0);
-  });
-
-  it('zoomOut clamps at PDF_ZOOM_MIN', async () => {
-    const setScale = mock(() => Promise.resolve());
-    const deps = makeDeps('/test.pdf', { setScale });
-    initZoom(deps);
-    // set current zoom to min
-    storage.setItem('md-viewer:pdf-zoom:/test.pdf', '0.5'); // PDF_ZOOM_MIN = 0.5
-    zoomOut();
-    await new Promise(r => setTimeout(r, 350));
-    const [scale] = (setScale as any).mock.calls[0];
-    expect(scale).toBeGreaterThanOrEqual(0.5);
   });
 });

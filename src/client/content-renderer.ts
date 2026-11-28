@@ -1,8 +1,6 @@
 // Content rendering module — extracted from main.ts (Task B1)
 // Contains: isMarkdownContent, resolveMarkdownAssetSrc, rewriteMarkdownAssetUrls,
-//           renderMath, renderMermaidDiagrams, mountPdfPageIndicator, unmountPdfPageIndicator,
 //           renderContent, renderBreadcrumb, flashContentUpdated
-//           and helper functions: isHtmlPath, isJsonPath, isPdfPath, isUrlPath, applyPdfModeButtons
 
 import { highlightCodeBlocks } from './utils/code-highlight';
 import { sanitizeHtml } from './utils/html-sanitize';
@@ -10,9 +8,6 @@ import { renderMath } from './utils/math-render';
 import { loadMermaid } from './utils/mermaid-loader';
 
 import { toolbarStore } from './toolbar/store';
-import { pdfPageIndicatorStore } from './pdf-page-indicator/store';
-import type { PdfViewerEntry } from './pdf-registry';
-import type { PdfViewerInstance } from './pdf-viewer.js';
 
 import { state, saveScrollPosition } from './state';
 import { updateStatusbarFile } from './statusbar';
@@ -22,50 +17,26 @@ import { mountScrollbar, unmountScrollbar, updateScrollbar } from './ui/doc-scro
 import {
   invalidateAnnotationElementsCache,
   applyAnnotations,
-  getAnnotations,
 } from './annotation';
 import { updateToc } from './toc-manager';
 import { HTML_READER_HOST_ID } from './annotation-layout';
-import { createPdfViewer } from './pdf-viewer.js';
-import { createPdfAnnotationBridge } from './pdf-annotation.js';
-import { setCurrentPdfViewer } from './pdf-state';
-import { storageGet, storageGetNumber, storageSet } from './utils/storage';
-import { getPdfZoom } from './zoom-controller';
-import { pdfScrollKey } from './zoom';
 import { getDiffViewActive } from './diff-view';
 import { protectMath } from './utils/math-protect';
 import { showInfo, showError } from './ui/toast';
 
 // ── Module-level variables ────────────────────────────────────────────────────
 let mermaidInitialized = false;
-let pdfPageIndicatorScrollHandler: (() => void) | null = null;
 
-const PDF_MODE_KEY = 'md-viewer:pdf-mode';
 
 // ── Injected deps (set via initContentRenderer) ───────────────────────────────
-let _pdfViewerRegistry: Map<string, PdfViewerEntry> | null = null;
-let _currentPdfBridge: { value: ReturnType<typeof createPdfAnnotationBridge> | null } | null = null;
-let _scheduleEviction: ((filePath: string) => void) | null = null;
-let _cancelEviction: ((filePath: string) => void) | null = null;
 let _updateToolbarButtons: (() => Promise<void>) | null = null;
-let _addFileByPath: ((path: string, focus?: boolean) => Promise<void>) | null = null;
 
 export interface ContentRendererDeps {
-  pdfViewerRegistry: Map<string, PdfViewerEntry>;
-  currentPdfBridgeRef: { value: ReturnType<typeof createPdfAnnotationBridge> | null };
-  scheduleEviction: (filePath: string) => void;
-  cancelEviction: (filePath: string) => void;
   updateToolbarButtons: () => Promise<void>;
-  addFileByPath: (path: string, focus?: boolean) => Promise<void>;
 }
 
 export function initContentRenderer(deps: ContentRendererDeps): void {
-  _pdfViewerRegistry = deps.pdfViewerRegistry;
-  _currentPdfBridge = deps.currentPdfBridgeRef;
-  _scheduleEviction = deps.scheduleEviction;
-  _cancelEviction = deps.cancelEviction;
   _updateToolbarButtons = deps.updateToolbarButtons;
-  _addFileByPath = deps.addFileByPath;
 }
 
 // ── Path type helpers ─────────────────────────────────────────────────────────
@@ -79,16 +50,8 @@ export function isJsonPath(path: string): boolean {
   return lower.endsWith('.json') || lower.endsWith('.jsonl');
 }
 
-export function isPdfPath(path: string): boolean {
-  return path.toLowerCase().endsWith('.pdf');
-}
-
 export function isUrlPath(path: string): boolean {
   return /^https?:\/\//i.test(path);
-}
-
-function applyPdfModeButtons(mode: 'select' | 'annotate'): void {
-  toolbarStore.setPdf(true, mode);
 }
 
 // ── Content type detection ────────────────────────────────────────────────────
@@ -459,48 +422,6 @@ export async function renderMermaidDiagrams(container: HTMLElement): Promise<voi
   }
 }
 
-// ── PDF page indicator ────────────────────────────────────────────────────────
-// 页码指示器的显示内容由 pdfPageIndicatorStore 驱动，React 外壳负责渲染；
-// 这里只负责在滚动时同步当前页，并把跳转动作交给 viewer。
-function currentVisiblePdfPage(container: HTMLElement): number {
-  const wrappers = container.querySelectorAll<HTMLElement>('.pdf-page-wrapper');
-  const mid = container.scrollTop + container.clientHeight / 2;
-  let best = 1;
-  for (const w of wrappers) {
-    if (w.offsetTop <= mid) best = parseInt(w.dataset.page || '1', 10);
-  }
-  return best;
-}
-
-// 直接滚动当前挂在容器里的页面节点，而不是经过 viewer 的 pageWrappers：
-// 快速切换/重复渲染时，闭包里的 viewer 可能已经脱离 DOM，offsetTop 会是 0。
-function scrollPdfPageIntoView(container: HTMLElement, page: number): void {
-  const wrapper = container.querySelector<HTMLElement>(`.pdf-page-wrapper[data-page="${page}"]`);
-  if (!wrapper) return;
-  container.scrollTo({ top: Math.max(0, wrapper.offsetTop - 100), behavior: 'smooth' });
-}
-
-export function mountPdfPageIndicator(viewer: PdfViewerInstance, container: HTMLElement): void {
-  pdfPageIndicatorStore.show({
-    page: currentVisiblePdfPage(container),
-    total: viewer.getTotalPages(),
-    onGoto: (page) => scrollPdfPageIntoView(container, page),
-  });
-
-  pdfPageIndicatorScrollHandler = () => {
-    pdfPageIndicatorStore.setPage(currentVisiblePdfPage(container));
-  };
-  container.addEventListener('scroll', pdfPageIndicatorScrollHandler, { passive: true });
-}
-
-export function unmountPdfPageIndicator(container: HTMLElement): void {
-  pdfPageIndicatorStore.hide();
-  if (pdfPageIndicatorScrollHandler) {
-    container.removeEventListener('scroll', pdfPageIndicatorScrollHandler);
-    pdfPageIndicatorScrollHandler = null;
-  }
-}
-
 // ── Flash content updated ─────────────────────────────────────────────────────
 export function flashContentUpdated(): void {
   const container = document.getElementById('content');
@@ -591,28 +512,8 @@ export function renderContent() {
 
   // Save scroll position of the outgoing MD file before switching content.
   const outgoingFile = container.getAttribute('data-current-file');
-  if (outgoingFile && !isPdfPath(outgoingFile) && outgoingFile !== state.currentFile) {
+  if (outgoingFile && outgoingFile !== state.currentFile) {
     saveScrollPosition(outgoingFile, container.scrollTop);
-  }
-
-  const pdfViewerRegistry = _pdfViewerRegistry!;
-
-  // Detach all PDF viewer elements from container so innerHTML resets don't destroy them.
-  // Save scroll position before detaching so we can restore it when switching back.
-  // Schedule eviction for PDFs that are no longer current.
-  for (const [path, entry] of pdfViewerRegistry.entries()) {
-    if (entry.viewer.el.parentNode) {
-      entry.savedScrollTop = container.scrollTop;
-      storageSet(pdfScrollKey(path), container.scrollTop);
-      entry.viewer.el.remove();
-    }
-    if (path !== state.currentFile) _scheduleEviction!(path);
-  }
-  setCurrentPdfViewer(null);
-  _currentPdfBridge!.value = null;
-  container.removeAttribute('data-pdf');
-  if (!state.currentFile || !isPdfPath(state.currentFile)) {
-    toolbarStore.setPdf(false, toolbarStore.getState().pdfMode);
   }
 
   if (!state.currentFile) {
@@ -638,7 +539,6 @@ export function renderContent() {
     renderBreadcrumb();
     unmountScrollbar();
     mountScrollbar();
-    unmountPdfPageIndicator(container);
     updateToc(file.path);
     _updateToolbarButtons!();
     return;
@@ -653,106 +553,6 @@ export function renderContent() {
     renderBreadcrumb();
     _updateToolbarButtons!();
     return;
-  }
-
-  if (isPdfPath(file.path)) {
-    const filePath = file.path;
-    const scale = getPdfZoom(filePath);
-
-    // Cancel any pending eviction for this file (user came back)
-    _cancelEviction!(filePath);
-
-    // Mark container as PDF mode — CSS handles padding adjustments
-    container.setAttribute('data-pdf', '1');
-
-    // Reuse existing viewer if available — re-attach its el to container
-    const existingEntry = pdfViewerRegistry.get(filePath);
-    if (existingEntry) {
-      _currentPdfBridge!.value = createPdfAnnotationBridge({
-        filePath,
-        viewer: existingEntry.viewer,
-        getAnnotations: () => getAnnotations(),
-        onAnnotationCreated: () => {
-          _currentPdfBridge!.value?.renderHighlights(getAnnotations());
-        },
-      });
-      setCurrentPdfViewer(existingEntry.viewer);
-      existingEntry.viewer.onAnnotationClick = (annotationId: string, clientX: number, clientY: number) => {
-        _currentPdfBridge!.value?.handleAnnotationClick(annotationId, clientX, clientY);
-      };
-      container.innerHTML = '';
-      container.appendChild(existingEntry.viewer.el);
-      if (existingEntry.savedScrollTop !== undefined) {
-        container.scrollTop = existingEntry.savedScrollTop;
-      }
-      container.setAttribute('data-current-file', filePath);
-      renderBreadcrumb();
-      _updateToolbarButtons!();
-      unmountScrollbar();
-      mountScrollbar();
-      mountPdfPageIndicator(existingEntry.viewer, container);
-      updateToc(filePath);
-      // Restore and apply saved PDF mode
-      const savedPdfMode = storageGet<string>(PDF_MODE_KEY, 'select') as 'select' | 'annotate';
-      existingEntry.viewer.setAnnotateMode(savedPdfMode === 'annotate');
-      applyPdfModeButtons(savedPdfMode);
-      return;
-    }
-
-    // New viewer — clear container first, then createPdfViewer appends its el
-    container.innerHTML = '';
-
-    createPdfViewer({
-      container,
-      filePath,
-      scale,
-      onTextSelected: (pageNum, selectedText, prefix, suffix, clientX, clientY, startItemIdx, endItemIdx) => {
-        _currentPdfBridge!.value?.handleTextSelected(pageNum, selectedText, prefix, suffix, clientX, clientY, startItemIdx, endItemIdx);
-      },
-      onPageRendered: (_pageNum) => {
-        // Page just became visible — replay annotation highlights for it
-        _currentPdfBridge!.value?.renderHighlights(getAnnotations());
-        // Update scrollbar after first page renders (scrollHeight is now > clientHeight)
-        updateScrollbar();
-      },
-    }).then((pdfViewerInstance) => {
-      // 加载期间如果又发生了一次渲染（重复渲染或切换到其它文件），容器已被清空或换成别的内容，
-      // 这个 viewer 的 el 已脱离容器。若仍注册它，会让指示器和跳转作用在看不见的页面上，直接销毁。
-      if (!container.contains(pdfViewerInstance.el)) {
-        pdfViewerInstance.destroy();
-        return;
-      }
-      container.setAttribute('data-current-file', filePath);
-      const savedScroll = storageGetNumber(pdfScrollKey(filePath), 0);
-      pdfViewerRegistry.set(filePath, {
-        viewer: pdfViewerInstance,
-        lastActiveAt: Date.now(),
-        idleTimer: null,
-        savedScrollTop: Number.isFinite(savedScroll) && savedScroll > 0 ? savedScroll : undefined,
-      });
-      if (savedScroll > 0) container.scrollTop = savedScroll;
-      setCurrentPdfViewer(pdfViewerInstance);
-      pdfViewerInstance.onAnnotationClick = (annotationId: string, clientX: number, clientY: number) => {
-        _currentPdfBridge!.value?.handleAnnotationClick(annotationId, clientX, clientY);
-      };
-      _currentPdfBridge!.value = createPdfAnnotationBridge({
-        filePath,
-        viewer: pdfViewerInstance,
-        getAnnotations: () => getAnnotations(),
-        onAnnotationCreated: (_ann) => {
-          _currentPdfBridge!.value?.renderHighlights(getAnnotations());
-        },
-      });
-      unmountScrollbar();
-      mountScrollbar();
-      mountPdfPageIndicator(pdfViewerInstance, container);
-      updateToc(filePath);
-      // Restore and apply saved PDF mode
-      const savedPdfMode = storageGet<string>(PDF_MODE_KEY, 'select') as 'select' | 'annotate';
-      pdfViewerInstance.setAnnotateMode(savedPdfMode === 'annotate');
-      applyPdfModeButtons(savedPdfMode);
-    });
-    return; // don't fall through to markdown renderer
   }
 
   // 使用 marked 渲染 Markdown
@@ -784,7 +584,6 @@ export function renderContent() {
   // 挂载自定义滚动条
   unmountScrollbar();
   mountScrollbar();
-  unmountPdfPageIndicator(container);
 
   // 更新工具栏按钮
   _updateToolbarButtons!();

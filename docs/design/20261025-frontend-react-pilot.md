@@ -40,9 +40,9 @@
 | 试点 | Agent 面板 | 状态清晰，与文档内容区几乎无耦合 |
 | 第二阶段 | 设置页、侧边栏（文件树、tab 条、最近视图）、工具栏、状态栏 | 典型状态驱动 UI，收益最大 |
 | 第三阶段 | 评论列表与浮窗 | 依赖锚点位置计算，与文档内容区耦合，放在外围都迁完之后 |
-| 最后 | 文档内容区、Diff 视图、PDF 查看器 | 见下 |
+| 最后 | 文档内容区、Diff 视图 | 见下 |
 
-文档内容区、Diff 视图、PDF 查看器的特殊性：内容由 `marked` / pdfjs 命令式生成，批注高亮直接在这段 DOM 上打标记，框架不能接管其内部节点。终态是「**React 管外壳，命令式管内部**」：由一个 React 组件持有容器节点（`ref`），在 effect 里调用现有的渲染与批注代码，内部 DOM 不交给 React 渲染。这样 `main.ts`、`init.ts` 这类手写的装配代码最终可以删除，而内容渲染与批注逻辑保持原样。
+文档内容区、Diff 视图的特殊性：内容由 `marked` 命令式生成，批注高亮直接在这段 DOM 上打标记，框架不能接管其内部节点。终态是「**React 管外壳，命令式管内部**」：由一个 React 组件持有容器节点（`ref`），在 effect 里调用现有的渲染与批注代码，内部 DOM 不交给 React 渲染。这样 `main.ts`、`init.ts` 这类手写的装配代码最终可以删除，而内容渲染与批注逻辑保持原样。
 
 不做的事：不引入路由、不引入 SSR、不整体重写、不做与迁移无关的重构。
 
@@ -165,7 +165,7 @@ CSS 方案定为 **Tailwind CSS v4**，与 React 迁移配合。顺序上 token 
 
 **配色（2026-10-27）**：最终采用 english-coach 的配色（暖灰中性色 + 单一蓝色强调色，深色为偏绿的深灰），颜色 token 精简到 33 个（强调色透明度、success 两档、accent-strong、mark 副色等合并）。下面是深色模式的实现记录。
 
-**深色模式（跟随系统，2026-10-27）**：`tokens.css` 加了 `color-scheme: light dark` 与 `@media (prefers-color-scheme: dark)` 覆盖块；`styles.css` 里约 240 处颜色字面量按语义（文字/背景/边框的灰阶、accent/error/success/warning 色系、批注「纸色」`--mark-*`、diff 强调色、滚动条）并入变量，灰阶因此有轻微合并（浅色外观可能有极小色差）；正文换用 github-markdown-css 5.9.0 官方 auto 版（变量 + 深浅两套）；代码主题「GitHub」改为跟随系统；Notion / Bear 主题各加深色块。保留不变的是与模式无关的遮罩、深色提示条和 PDF 画布。
+**深色模式（跟随系统，2026-10-27）**：`tokens.css` 加了 `color-scheme: light dark` 与 `@media (prefers-color-scheme: dark)` 覆盖块；`styles.css` 里约 240 处颜色字面量按语义（文字/背景/边框的灰阶、accent/error/success/warning 色系、批注「纸色」`--mark-*`、diff 强调色、滚动条）并入变量，灰阶因此有轻微合并（浅色外观可能有极小色差）；正文换用 github-markdown-css 5.9.0 官方 auto 版（变量 + 深浅两套）；代码主题「GitHub」改为跟随系统；Notion / Bear 主题各加深色块。保留不变的是与模式无关的遮罩和深色提示条。
 
 ### 9.4 验收
 
@@ -194,7 +194,7 @@ CSS 方案定为 **Tailwind CSS v4**，与 React 迁移配合。顺序上 token 
   - 保留的既有行为：取消会还原主题预览；点击遮罩或 × 关闭不还原；快捷键改动即时写入，与保存无关。
   - 「清空评论状态」按钮（空实现）已删除，连同 `POST /api/annotations/clear`，用户确认从未使用。
   - 有意的小改动：评论标签页保存失败时弹出错误提示并保持对话框打开（原来是未捕获的异常）。
-- ~~工具栏~~ 已完成（2026-11-01）：`src/client/toolbar/`（`store.ts` 状态与 setter，`Toolbar.tsx` 组件）；`toolbar.ts` 的 `mountToolbar(deps)` 注入动作。面包屑、复制按钮、缩放输入框（聚焦时草稿、Enter 提交、Esc 放弃）、Diff/刷新、PDF 模式按钮全部由 React 渲染。各模块改为调用 store setter，不再写 DOM。`main-actions.ts` 中工具栏的 data-action 分支已删除。测试 `toolbar.test.tsx`，`zoom-controller.test.ts` 改为断言 store。
+- ~~工具栏~~ 已完成（2026-11-01）：`src/client/toolbar/`（`store.ts` 状态与 setter，`Toolbar.tsx` 组件）；`toolbar.ts` 的 `mountToolbar(deps)` 注入动作。面包屑、复制按钮、缩放输入框（聚焦时草稿、Enter 提交、Esc 放弃）、Diff/刷新按钮全部由 React 渲染。各模块改为调用 store setter，不再写 DOM。`main-actions.ts` 中工具栏的 data-action 分支已删除。测试 `toolbar.test.tsx`，`zoom-controller.test.ts` 改为断言 store。
 - ~~文档标签栏~~ 已完成（2026-11-01）：`src/client/tabs/`（`store.ts` 快照，`TabStrip.tsx` 组件，`drag.ts` 拖拽）；`tabs.ts` 的 `mountTabStrip(deps)` 注入动作，并负责 `#tabs` 容器的显隐。`renderTabs()` 只计算快照并推送。拖拽保持原有指针事件逻辑（幽灵元素与让位动画仍是命令式 DOM），管理面板的开合状态在组件内，点击外部关闭。测试 `tab-strip.test.tsx`（拖拽未做自动化测试，需人工在浏览器确认）。
 - ~~侧边栏头部（搜索框、视图切换）~~ 已完成（2026-11-02）：`src/client/sidebar/`（`store.ts` 保存当前 tab 与搜索词，`SidebarHeader.tsx` 含 `SearchBox` 与 `ViewTabs`）；`sidebar-header.ts` 的 `mountSidebarHeader(deps)` 注入动作。`renderSidebar` 只推送 store。搜索词写入统一经过 `setSidebarSearchQuery`，JSON 文件的内容高亮在清空时也会刷新（原来只在输入时刷新）。路径补全仍用 `attachPathAutocomplete`，挂一次。死掉的 `#currentPath` 与 `renderCurrentPath` 已删除；`sidebar:set-tab` 事件无人派发，一并删除。`looksLikePathInput` 收敛到 `utils/path-input.ts`。测试 `sidebar-header.test.tsx`；键盘与输入的整体行为在真实浏览器里用 CDP 验证（happy-dom 下 input 的键盘事件派发不到 React，所以按键判断抽成了纯函数）。
 - ~~侧边栏“打开”视图（文件列表）~~ 已完成（2026-11-02）：`src/client/file-list/`（`store.ts` 快照，`model.ts` 行数据，`drag.ts` 纵向拖拽，`FileList.tsx` 组件）；`file-list.ts` 的 `mountFileList(deps)` 挂到 `#openFileList`。`renderFiles` 只计算快照。行的 class、`data-action` 与原 `renderFileRow` 输出一致，点击与关闭仍由 `ui/sidebar` 的委托处理。行状态抽到 `utils/file-row-status.ts`，与仍在用的 `renderFileRow` 共用。`#fileList` 保留为滚动容器，里面分两个子容器：`#openFileList`（React）与 `#workspaceList`（工作区仍是 HTML 字符串），按视图切换显隐。测试 `file-list.test.tsx`；拖拽、关闭、固定、视图切换用 CDP 真实鼠标事件验证。
@@ -229,10 +229,7 @@ CSS 方案定为 **Tailwind CSS v4**，与 React 迁移配合。顺序上 token 
 - ~~Diff 横幅~~ 已完成（2026-11-07）：`src/client/diff-banner/`（`store.ts` 保存可见性、模式、导航计数与按钮可用性，`DiffBanner.tsx` 渲染）；`diff-banner.ts` 的 `mountDiffBanner(callbacks)` 挂到静态 `#diffBannerHost`（`display: contents`，位置与原来一致）。`diff-view.ts` 与 `app-actions.ts` 改为调用 store，不再查询或插入 `#diffBanner`。删除 `ui/diff-banner.ts`（字符串模板与事件委托）与 `refreshDiffBannerLabel`（改为 store 的标题覆盖）。Diff 内容本身（段落/行级视图）仍由 `diff-view.ts` 命令式写入 `#content`。
   - 测试 `diff-banner.test.tsx`；`diff-refresh.test.ts` 只保留 `shouldRefreshDiff`。
   - 经 CDP 验证：修改磁盘文件 → 出现 Diff 按钮 → 打开横幅 → 切换行级/段落视图 → 关闭横幅。
-- ~~PDF 页码指示器~~ 已完成（2026-11-07）：`src/client/pdf-page-indicator/`（`store.ts` 保存可见性、当前页、总页数、输入态与跳转回调，`PdfPageIndicator.tsx` 渲染标签/输入框）；`pdf-page-indicator.ts` 挂到静态 `#pdfPageIndicatorHost`。`content-renderer.ts` 的滚动监听只更新 store，回车跳转直接滚动当前挂载的 `.pdf-page-wrapper`。测试 `pdf-page-indicator.test.tsx`；经 CDP 验证：滚动同步页码、点击进入输入、回车跳到第 3 页、Esc 取消。
-  - 既有竞态（已修复）：PDF viewer 异步创建，加载期间若再次 `renderContent`，较早的 viewer 会在 DOM 已被替换后才 resolve，并覆盖注册表、挂载指示器，导致跳转滚到顶部、切换文件后节点不一致。`renderContent` 现在销毁已脱离容器的陈旧 viewer；指示器滚动挂载中的页面节点。
   - 深色模式：指示器文字原用 `--color-text-inverse`（深色模式下为深色），在深色遮罩上几乎不可见，改为固定白色。
-  - 经 CDP 验证：PDF → Markdown → PDF 切换 6 次，PDF 页面节点保留，页码与回车跳转正常；深色模式下文字为白色。
 - **方案 B 路线（2026-11-08 确定）**，按顺序推进，每步单独提交并做浏览器验证。`init.ts` 最终只保留组合根（创建 store、挂载根节点、注入回调）。
   1. ~~查找栏~~ 已完成（2026-11-08）：`src/client/find-bar/`（`store.ts` 保存可见性、查询词、匹配数与当前序号，`logic.ts` 为键盘动作与计数文本的纯函数，`FindBar.tsx` 渲染界面）；`find-bar.ts` 只保留高亮与滚动（直接修改正文 DOM，属于命令式内部）。`window.__showFindBar(visible)` 保留为原生壳的集成点，并改为真正按参数显示或隐藏（旧实现忽略参数，总是显示）。测试 `find-bar.test.tsx`；CDP 验证输入计数、Enter / Shift+Enter 切换、无结果、Esc 关闭并清除高亮，深色截图布局与迁移前一致。
   2. ~~侧边栏收起/展开按钮~~ 已完成（2026-11-08）：`src/client/sidebar-collapse/SidebarCollapseControls.tsx` 为无状态组件（显隐仍由 `body.sidebar-collapsed` 的 CSS 决定），`sidebar-collapse.ts` 挂到 `#sidebarCollapseHost` / `#sidebarFloatingOpenHost`；`ui/sidebar-layout.ts` 的 `setupSidebarCollapse` 名称保留（`main.ts` 重新导出），内部改为挂载组件。侧栏宽度拖拽与 `--sidebar-width` 仍为命令式（拖拽期间直接写 CSS 变量，属于布局内部）。测试 `sidebar-collapse.test.tsx`；CDP 验证收起、展开、刷新后状态保留。
@@ -243,16 +240,15 @@ CSS 方案定为 **Tailwind CSS v4**，与 React 迁移配合。顺序上 token 
      - 因此方案 B 的第 3 步不再包含大规模的界面迁移。仍可选的改动是把工作区树的 `data-action` 委托改为 React 组件的显式回调，这是风格统一，不是功能需要，需要单独决定。
 - **`init.ts` 下沉（2026-11-08）**：`init.ts` 从 522 行降到 428 行。挂在 `document` / `#content` 上的行为监听移到所属模块，依赖通过回调注入，不新增循环引用：
   - 添加确认条的外部点击关闭 → `file-switcher.ts` 的 `setupAddConfirmDismiss()`。
-  - `pdf://` 与 Markdown 内部链接拦截 → `content-links.ts`（`setupContentLinks`，纯函数 `parsePdfLink`）。
-  - 划词选择、PDF 批注事件刷新高亮、`pdf:show-composer`、PDF 标记点击 → `annotation/interactions.ts`（`setupAnnotationInteractions`）。
-  - 测试 `content-links.test.ts`、`annotation-interactions.test.tsx`；CDP 验证 `.md` 链接在 mdv 内打开，已加载的 PDF 链接跳到第 5 页。
-  - 既有问题（已修复，2026-11-08）：PDF 尚未加载时点击 `pdf://` 链接，原来在 `setTimeout(…, 500)` 时 viewer 还没创建，因此不跳页。现在 `content-links.ts` 的 `waitForPdfViewer` 轮询 `pdfViewerRegistry`（上限 15 秒），viewer 登记后才跳页；CDP 验证全新加载 3 次都跳到第 5 页。
-  - 第二批（同日）：`/api/config` 读取 → `app-config.ts`（`loadClientConfig`，纯函数 `pickPdfDefaultScale`）；`/api/file-created-at` 补全 → `file-metadata.ts`（`backfillMissingCreatedTimes`，纯函数 `applyCreatedTimes`）；应用级快捷键动作 → `keyboard-actions.ts`（`registerAppKeyboardActions`，必须在 `initDispatcher` 之前调用）；`beforeunload` 刷新撤销队列 → `utils/undo-queue.ts` 的 `installUnloadFlush`。`init.ts` 降到 343 行。
-  - 测试 `app-config-and-metadata.test.ts`；CDP 验证 Ctrl+f 打开快速打开、Escape 关闭、j/k 无运行时异常。配置缩放与创建时间补全只做了单元测试，未在浏览器中核对。
+  - Markdown 内部链接拦截 → `content-links.ts`（`setupContentLinks`）。
+  - 划词选择 → `annotation/interactions.ts`（`setupAnnotationInteractions`）。
+  - 测试 `annotation-interactions.test.tsx`；CDP 验证 `.md` 链接在 mdv 内打开。
+  - 第二批（同日）：`/api/file-created-at` 补全 → `file-metadata.ts`（`backfillMissingCreatedTimes`，纯函数 `applyCreatedTimes`）；应用级快捷键动作 → `keyboard-actions.ts`（`registerAppKeyboardActions`，必须在 `initDispatcher` 之前调用）；`beforeunload` 刷新撤销队列 → `utils/undo-queue.ts` 的 `installUnloadFlush`。`init.ts` 降到 343 行。
+  - 测试 `app-config-and-metadata.test.ts`；CDP 验证 Ctrl+f 打开快速打开、Escape 关闭、j/k 无运行时异常。创建时间补全只做了单元测试，未在浏览器中核对。
   - 此时 `init.ts` 只剩组合根：创建/挂载各模块、注入回调、按顺序启动（恢复状态、刷新当前文件、连接 SSE、挂载状态栏与查找栏）。
 - **选区标记：决定保留为命令式内部（2026-11-08）**。`applyTempSelectionMark` / `clearTempSelectionMark` 直接包裹正文文字节点，属于「React 管外壳，命令式管内部」中的内部 DOM，与内容渲染、批注高亮同类，不迁移到 React。
 - **深色模式核对（2026-11-08）**：CDP 截图核对批注列表、查找栏、Diff 横幅，均可读。查找栏与 Diff 的「关」按钮在窄窗口下与工具栏、侧栏悬浮按钮重叠，属于既有布局问题，未在本阶段修改。最近栏标签需要工作区数据才会出现，本次环境中没有工作区，未能核对。
-- 尚未完成：PDF 查看器外壳（指示器之外的部分，仍为命令式）；以及最后一步——删除 `main.ts`/`init.ts` 中的手写装配，这一步需要先决定 `init.ts` 的编排去向，并由用户做真实页面验收。
+- 尚未完成：删除 `main.ts`/`init.ts` 中的手写装配，这一步需要先决定 `init.ts` 的编排去向，并由用户做真实页面验收。
 
 **架构复查（2026-11-08）与处理结果**：迁移完成后对全量代码做了架构审查，逐项处理结果如下。
 - ~~P0 Markdown 正文未消毒~~ 已修复（`2775cc0`）：正文、Diff 视图、Agent 助手消息的 `marked` 输出先经 `utils/html-sanitize.ts` 白名单消毒，再还原数学占位符。

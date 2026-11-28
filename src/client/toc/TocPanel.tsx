@@ -29,27 +29,18 @@ export function TocPanel() {
       <div className="toc-panel" id="tocPanel">
         {s.status === 'loading' && <div className="toc-empty">加载中…</div>}
         {(s.status === 'idle' || s.status === 'empty') && <div className="toc-empty">无目录</div>}
-        {s.status === 'error' && (
-          <div className="toc-error">
-            目录加载失败
-            <br />
-            <span className="toc-error-detail">{s.error}</span>
-          </div>
-        )}
         {s.status === 'ready' &&
           flat.map((item) => (
             <a
               key={item.index}
               className={`toc-item${item.index === activeIndex ? ' active' : ''}`}
               data-level={item.level}
-              data-page={item.pageNum ?? ''}
               data-anchor={item.anchor ?? ''}
               title={item.title}
               onClick={() => s.onJump?.(item)}
             >
               <span className="toc-level-badge">#{item.level}</span>
               <span className="toc-item-title">{item.title}</span>
-              {item.pageNum ? <span className="toc-page-badge">{item.pageNum}</span> : null}
             </a>
           ))}
       </div>

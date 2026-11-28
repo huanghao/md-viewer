@@ -40,8 +40,8 @@ const TAG_ATTRS: Record<string, Set<string>> = {
   time: new Set(['datetime']),
 };
 
-// 链接协议白名单；pdf: 是应用自己的内部协议
-const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'pdf:']);
+// 链接协议白名单
+const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 // 图片协议白名单（不允许 svg 的 data: URL）
 const IMG_SCHEMES = new Set(['http:', 'https:', 'data:']);
 const SAFE_DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp);/i;

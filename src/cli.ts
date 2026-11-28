@@ -29,7 +29,7 @@ const DEFAULT_HOST = config.server.host;
 // ==================== 服务连接 ====================
 
 /**
- * 检测端口上是否运行着 md-viewer server（通过 /api/files 端点识别）
+ * 检测端口上是否运行着 md-viewer server（通过 /api/config 端点识别）
  */
 async function isServerHttpReachable(host: string, port: number): Promise<boolean> {
   const controller = new AbortController();
@@ -131,10 +131,10 @@ async function openFile(filePath: string, focus: boolean = true): Promise<void> 
     }
     targetPath = absolutePath;
 
-    // 只允许 md/markdown/txt/html/htm/pdf
+    // 只允许 md/markdown/txt/html/htm
     const ext = targetPath.match(/\.([^.]+)$/)?.[1]?.toLowerCase();
-    if (ext && !["md", "markdown", "txt", "html", "htm", "pdf"].includes(ext)) {
-      console.error(`❌ 不支持的文件类型: .${ext}（CLI 仅支持 md/markdown/txt/html/htm/pdf）`);
+    if (ext && !["md", "markdown", "txt", "html", "htm"].includes(ext)) {
+      console.error(`❌ 不支持的文件类型: .${ext}（CLI 仅支持 md/markdown/txt/html/htm）`);
       process.exit(1);
     }
   }
@@ -703,7 +703,7 @@ function showHelp() {
 MD Viewer CLI - 命令行工具
 
 用法:
-  mdv <FILE>                           打开文件
+  mdv <FILE>                           打开 Markdown、HTML 或文本文件
   mdv tabs [--json]                    查看标签页和当前文档
   mdv config [get|set] [KEY] [VALUE]   配置管理
   mdv comments list                    列出当前工作区有 open 评论的文档

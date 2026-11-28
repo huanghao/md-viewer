@@ -9,7 +9,6 @@ import { mountTabStrip } from './tabs';
 import { mountSidebarHeader } from './sidebar-header';
 import { mountFileList } from './file-list';
 import { mountContentShell } from './content-shell';
-import { mountPdfPageIndicatorShell } from './pdf-page-indicator';
 import { mountWorkspaceTree } from './workspace-tree';
 import { mountFocusView } from './focus-view';
 import { mountAddConfirmBar } from './add-confirm';
@@ -28,15 +27,11 @@ import { fetchAnnotationSummaries } from './api/annotations';
 import {
   initAnnotationElements,
   syncAnnotationSidebarLayout,
-  setPendingAnnotation,
-  getAnnotations,
   switchAnnotationTab,
-  openComposerFromPending,
   handleSelectionForAnnotation,
 } from './annotation';
-import { initTocManager, updateToc, setupTocOpenBtn, initTocPaneHeight, setupTocResize, mountTocPanel } from './toc-manager';
+import { updateToc, setupTocOpenBtn, initTocPaneHeight, setupTocResize, mountTocPanel } from './toc-manager';
 import { installUnloadFlush } from './utils/undo-queue';
-import { loadClientConfig } from './app-config';
 import { backfillMissingCreatedTimes } from './file-metadata';
 import { registerAppKeyboardActions } from './keyboard-actions';
 import { setupFindBar } from './find-bar';
@@ -71,14 +66,6 @@ import {
 import { renderMath } from './utils/math-render';
 import { initSSEConnection, connectSSE } from './sse-connection';
 import {
-  pdfViewerRegistry,
-  currentPdfBridgeRef,
-  evictPdfViewer,
-  scheduleEviction,
-  cancelEviction,
-  setPdfMode,
-} from './pdf-registry';
-import {
   applyTheme,
   renderAll,
   onFileLoaded,
@@ -88,8 +75,6 @@ import {
   handleRefreshButtonClick,
   refreshFile,
   refreshCurrentFile,
-  _setPendingAnnotation,
-  set_setPendingAnnotation,
 } from './app-actions';
 import {
   initSidebarWidth,
@@ -109,21 +94,14 @@ import {
     onFileLoaded,
     syncAnnotationsForCurrentFile,
     updateToolbarButtons,
-    evictPdfViewer,
   });
 
   // 文档内容区外壳（React 持有节点，内部保持命令式）
   mountContentShell();
-  mountPdfPageIndicatorShell();
 
   // 初始化内容渲染模块
   initContentRenderer({
-    pdfViewerRegistry,
-    currentPdfBridgeRef,
-    scheduleEviction,
-    cancelEviction,
     updateToolbarButtons,
-    addFileByPath,
   });
 
   // 消息提示容器：尽早挂载，之后的 showToast 才能立即显示
@@ -132,19 +110,13 @@ import {
   // 状态变化（会话文件、标签顺序、当前工作区、批注摘要、配置等）→ 合并后重绘侧栏
   subscribeState(() => requestSidebarRender());
 
-  // 拉取服务端客户端配置（失败静默）
-  await loadClientConfig();
-
   initSidebarWidth();
   initSidebarCollapsed();
   setupSidebarCollapse();
   // 初始化字体缩放
-  initZoom({
-    getCurrentFile: () => state.currentFile ?? undefined,
-    getPdfViewer: (filePath) => pdfViewerRegistry.get(filePath)?.viewer ?? null,
-  });
+  initZoom();
 
-  // 工具栏（面包屑、缩放、Diff/刷新、PDF 模式、设置）：React 渲染，这里注入动作
+  // 工具栏（面包屑、缩放、Diff/刷新、设置）：React 渲染，这里注入动作
   mountToolbar({
     onDiff: () => void handleDiffButtonClick(),
     onRefresh: handleRefreshButtonClick,
@@ -154,13 +126,11 @@ import {
       setZoomFromInput(raw);
       updateZoomDisplay();
     },
-    onPdfMode: (mode) => setPdfMode(mode),
     onSettings: showPreferences,
   });
 
   // 初始化批注功能
   initAnnotationElements();
-  set_setPendingAnnotation(setPendingAnnotation);
   syncAnnotationSidebarLayout();
   window.addEventListener('resize', () => {
     syncAnnotationSidebarLayout();
@@ -172,7 +142,7 @@ import {
   await restoreState(loadFile);
   console.timeEnd('[init] restoreState');
 
-  // 回收不属于当前会话任何文件的 pdf-zoom/pdf-scroll 历史遗留 key
+  // 回收已离开会话的托盘草稿
   pruneStalePerFileStorage(state.sessionFiles.keys());
 
   // 补全缺失的 createdAt / gitCreatedAt（后台）
@@ -188,10 +158,6 @@ import {
     failedWorkspaceIds.forEach(markWorkspaceFailed);
   }
   startWorkspacePolling();
-
-  initTocManager({
-    getPdfViewerForFile: (filePath) => pdfViewerRegistry.get(filePath)?.viewer ?? null,
-  });
 
   initDiffView({
     renderContent,
@@ -327,21 +293,13 @@ import {
   initDispatcher();
   initInputKeys();
 
-  // 文档内链接（pdf:// 与 Markdown 内部链接）在 mdv 内打开
+  // 在 mdv 内打开 Markdown 内部链接
   setupContentLinks({
     addFileByPath,
     getCurrentFile: () => state.currentFile ?? null,
-    getPdfViewerForFile: (filePath) => pdfViewerRegistry.get(filePath)?.viewer ?? null,
   });
 
-  // 批注交互：划词选择、PDF 批注事件同步高亮、PDF 标记点击
-  setupAnnotationInteractions({
-    getAnnotations,
-    getBridge: () => currentPdfBridgeRef.value,
-    getPendingAnnotationSetter: () => _setPendingAnnotation,
-    openComposerFromPending,
-    handleSelectionForAnnotation,
-  });
+  setupAnnotationInteractions({ handleSelectionForAnnotation });
   initSSEConnection({ onFileLoaded, updateToolbarButtons });
   await refreshCurrentFile();
   connectSSE();

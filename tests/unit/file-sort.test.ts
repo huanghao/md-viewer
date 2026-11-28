@@ -45,14 +45,14 @@ describe('compareFileNames', () => {
     expect(files.sort(compareFileNames)).toEqual(['1', '2', '10', '20']);
   });
 
-  it('groups by extension: md before pdf before html before json', () => {
-    const files = ['c.json', 'a.pdf', 'b.md', 'd.html'];
-    expect(files.sort(compareFileNames)).toEqual(['b.md', 'a.pdf', 'd.html', 'c.json']);
+  it('groups by extension: md before html before json', () => {
+    const files = ['c.json', 'b.md', 'd.html'];
+    expect(files.sort(compareFileNames)).toEqual(['b.md', 'd.html', 'c.json']);
   });
 
   it('sorts within the same extension group naturally', () => {
-    const files = ['report2.pdf', 'report10.pdf', 'report1.pdf'];
-    expect(files.sort(compareFileNames)).toEqual(['report1.pdf', 'report2.pdf', 'report10.pdf']);
+    const files = ['report2.md', 'report10.md', 'report1.md'];
+    expect(files.sort(compareFileNames)).toEqual(['report1.md', 'report2.md', 'report10.md']);
   });
 
   it('groups unknown extensions together and sorts them by extension name', () => {

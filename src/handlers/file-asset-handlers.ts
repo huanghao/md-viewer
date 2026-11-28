@@ -29,26 +29,6 @@ export async function handleGetFileAsset(c: Context) {
   });
 }
 
-export async function handleGetPdfAsset(c: Context): Promise<Response> {
-  const path = c.req.query("path");
-  if (!path) return c.json({ error: "path required" }, 400);
-  if (path.startsWith("http://") || path.startsWith("https://")) {
-    return c.json({ error: "remote PDFs not supported" }, 400);
-  }
-  const resolvedPath = resolve(path);
-  try {
-    const file = Bun.file(resolvedPath);
-    const exists = await file.exists();
-    if (!exists) return c.json({ error: "file not found" }, 404);
-    const buffer = await file.arrayBuffer();
-    return new Response(buffer, {
-      headers: { "Content-Type": "application/pdf" },
-    });
-  } catch (e) {
-    return c.json({ error: String(e) }, 500);
-  }
-}
-
 /**
  * 原样提供本地文件，供“在浏览器打开”在新标签页里当真页面打开。
  * 路径直接是 URL 路径（/raw/Users/x/a.html），所以页面里的相对资源和链接会自然落到同目录。

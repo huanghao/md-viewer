@@ -40,7 +40,7 @@ afterEach(() => {
   localStorage.clear();
   state.config.workspaces = [];
   state.config.focusWindowKey = '8h';
-  state.config.focusActiveTypes = ['md', 'pdf'];
+  state.config.focusActiveTypes = ['md'];
   state.config.focusStrategies = ['mtime'];
   state.searchQuery = '';
   state.fileTree.clear();

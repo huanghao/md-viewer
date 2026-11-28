@@ -687,19 +687,6 @@
       color: var(--color-text-muted, var(--color-text-muted));
       font-size: var(--text-sm);
     }
-    .toc-error {
-      padding: 8px 0;
-      color: var(--color-error);
-      font-size: var(--text-sm);
-      line-height: 1.5;
-    }
-    .toc-error-detail {
-      display: block;
-      margin-top: 4px;
-      font-size: var(--text-xs);
-      color: var(--color-text-muted, var(--color-text-muted));
-      word-break: break-all;
-    }
 
     .toc-item {
       display: flex;
@@ -743,14 +730,6 @@
     }
     .toc-item.active .toc-level-badge {
       display: inline;
-    }
-    .toc-page-badge {
-      margin-left: auto;
-      padding-left: 6px;
-      font-size: var(--text-2xs);
-      color: var(--color-text-muted, var(--color-text-muted));
-      flex-shrink: 0;
-      font-variant-numeric: tabular-nums;
     }
 
     .file-item {
@@ -816,11 +795,6 @@
       background: var(--color-accent-bg);
       color: var(--color-accent-text);
       border-color: var(--color-accent-border);
-    }
-    .file-type-icon.pdf {
-      background: var(--color-error-bg);
-      color: var(--color-error);
-      border-color: var(--color-error-border);
     }
     .file-item.current .file-type-icon.html,
     .tree-item.current .file-type-icon.html {
@@ -2604,7 +2578,7 @@
 
     /* ==================== 圈点评论功能 ==================== */
 
-    /* 评论/翻译 tab 行 */
+    /* 评论/Agent tab 行 */
     .annotation-tabs {
       display: flex;
       flex-shrink: 0;
@@ -4257,99 +4231,6 @@
     }
     .sync-dialog-btn-primary:hover { background: var(--color-accent-text); }
 
-    /* PDF Viewer */
-    /* When PDF is active, remove content padding (PDF viewer has its own) */
-    .content[data-pdf] {
-      padding: 0;
-      padding-right: var(--annotation-sidebar-width);
-    }
-    body.annotation-sidebar-collapsed .content[data-pdf] {
-      padding-right: 0;
-    }
-
-    .pdf-viewer-container {
-      padding: 16px;
-      background: #525659;
-      min-height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    .pdf-page-wrapper {
-      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-      background: var(--color-surface);
-    }
-
-    .pdf-page-wrapper canvas {
-      display: block;
-    }
-
-    .pdf-highlight {
-      background: rgba(255, 220, 0, 0.4) !important;
-      border-radius: var(--radius-xs);
-    }
-
-    /* 选中文字的临时高亮：用 <mark> 包裹精确选中范围 */
-    mark.pdf-selection-mark {
-      background: rgba(0, 120, 215, 0.35);
-      color: inherit;
-      border-radius: var(--radius-xs);
-      display: inline;
-      padding: 0;
-      margin: 0;
-      line-height: inherit;
-      vertical-align: baseline;
-    }
-
-    /* 评论进行中：点加号后变为黄色下划线（对应 MD 的 annotation-mark-temp） */
-    mark.pdf-selection-mark-temp {
-      background: transparent;
-      color: inherit;
-      display: inline;
-      padding: 0;
-      margin: 0;
-      line-height: inherit;
-      vertical-align: baseline;
-      border-bottom: 2px solid var(--color-warning-border);
-    }
-
-    /* PDF 页码指示器 */
-    .pdf-page-indicator {
-      position: fixed;
-      bottom: 20px;
-      right: calc(var(--annotation-sidebar-width) + 20px);
-      background: rgba(30, 30, 30, 0.75);
-      /* 背景固定为深色遮罩，文字不能跟随 --color-text-inverse（深色模式下是深色） */
-      color: #ffffff;
-      border-radius: var(--radius-md);
-      padding: 4px 10px;
-      font-size: var(--text-sm);
-      z-index: var(--z-scrollbar);
-      cursor: pointer;
-      user-select: none;
-      backdrop-filter: blur(4px);
-      transition: opacity 0.15s;
-    }
-    body.annotation-sidebar-collapsed .pdf-page-indicator {
-      right: 20px;
-    }
-    .pdf-page-indicator:hover { opacity: 0.9; }
-    .pdf-page-indicator-input {
-      width: 3em;
-      background: transparent;
-      border: none;
-      border-bottom: 1px solid rgba(255,255,255,0.6);
-      color: #ffffff;
-      font-size: var(--text-sm);
-      text-align: center;
-      outline: none;
-      padding: 0;
-      -moz-appearance: textfield;
-    }
-    .pdf-page-indicator-input::-webkit-outer-spin-button,
-    .pdf-page-indicator-input::-webkit-inner-spin-button { -webkit-appearance: none; }
-
     /* 自定义滚动条 */
     .doc-scrollbar {
       position: fixed;
@@ -4468,7 +4349,6 @@
       .toolbar,
       .tabs,
       #docScrollbar,
-      #pdfPageIndicator,
       .annotation-sidebar,
       .annotation-sidebar-resizer,
       .annotation-floating-open-btn,

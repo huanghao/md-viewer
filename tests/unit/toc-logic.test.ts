@@ -24,11 +24,6 @@ describe('flattenToc', () => {
 
 describe('findActiveIndex', () => {
   const flat = flattenToc(md);
-  it('按页码匹配（PDF）', () => {
-    const pdf = flattenToc([{ title: 'A', level: 1, pageNum: 1, children: [{ title: 'B', level: 2, pageNum: 3, children: [] }] }]);
-    expect(findActiveIndex(pdf, { page: 3 })).toBe(1);
-    expect(findActiveIndex(pdf, { page: 9 })).toBe(-1);
-  });
   it('按标题文本匹配（MD），忽略首尾空白', () => {
     expect(findActiveIndex(flat, { title: '  Background ' })).toBe(1);
   });
@@ -62,12 +57,5 @@ describe('tocStore', () => {
     tocStore.setActive({ title: 'Intro' });
     expect(calls).toBe(1);
     off();
-  });
-
-  it('setError 记录错误文本并清空列表', () => {
-    tocStore.setError('boom');
-    expect(tocStore.getState().status).toBe('error');
-    expect(tocStore.getState().error).toBe('boom');
-    expect(tocStore.getState().items).toEqual([]);
   });
 });

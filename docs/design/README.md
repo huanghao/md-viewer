@@ -14,7 +14,6 @@
 - [非 Markdown 文件处理](./20260228-non-md-file-handling.md)
 - [Annotation 存储与锚点](./20260304-annotation-storage-and-anchoring.md)
 - [评论系统单一事实源](./20260308-comment-system-single-source-of-truth.md)
-- [PDF annotation flow](./20260419-pdf-annotation-flow.md)
 - [Annotation 渲染性能](./20260411-annotation-rendering-perf.md)
 - [文件更新展示逻辑](./20260411-file-update-display-logic.md)
 - [Workspace 搜索发现](./20260309-workspace-search-discovery.md)

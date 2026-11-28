@@ -156,7 +156,7 @@ func sortTree(node *FileTreeNode) int {
 
 func isSupportedTextFile(name string) bool {
 	switch filepath.Ext(name) {
-	case ".md", ".markdown", ".html", ".htm", ".json", ".jsonl", ".pdf":
+	case ".md", ".markdown", ".html", ".htm", ".json", ".jsonl":
 		return true
 	default:
 		return false

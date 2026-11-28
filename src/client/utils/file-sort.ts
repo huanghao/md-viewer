@@ -8,7 +8,6 @@ function segKind(s: string): SegKind {
 
 const EXT_GROUP: Record<string, number> = {
   md: 0, mdx: 0, markdown: 0,
-  pdf: 1,
   html: 2, htm: 2,
   json: 3, jsonl: 3,
 };

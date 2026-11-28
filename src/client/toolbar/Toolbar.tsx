@@ -2,7 +2,7 @@ import { Fragment, useState, useRef, useSyncExternalStore } from 'react';
 import { copyAbsolutePath, copyRelativePath } from '../utils/clipboard';
 import { openFileInBrowser } from '../utils/raw-file';
 import { isHtmlFile } from '../utils/file-type';
-import { toolbarStore, type PdfMode } from './store';
+import { toolbarStore } from './store';
 
 export interface ToolbarDeps {
   onDiff: () => void;
@@ -11,7 +11,6 @@ export interface ToolbarDeps {
   onZoomOut: () => void;
   /** 缩放输入框失焦或回车时提交原始文本，由调用方解析 */
   onZoomCommit: (raw: string) => void;
-  onPdfMode: (mode: PdfMode) => void;
   onSettings: () => void;
 }
 
@@ -124,27 +123,13 @@ function ZoomControl({ deps }: { deps: ToolbarDeps }) {
   );
 }
 
-/** 顶部工具栏：面包屑、PDF 模式、Diff/刷新、缩放、设置。渲染到静态的 #toolbar 容器内。 */
+/** 顶部工具栏：面包屑、Diff/刷新、缩放、设置。渲染到静态的 #toolbar 容器内。 */
 export function Toolbar({ deps }: { deps: ToolbarDeps }) {
   const s = useSyncExternalStore(toolbarStore.subscribe, toolbarStore.getState);
-  const pdfBtn = (mode: PdfMode, label: string, title: string) => (
-    <button
-      className={`toolbar-text-button${s.pdfMode === mode ? ' is-active' : ''}`}
-      id={mode === 'select' ? 'pdfModeSelectBtn' : 'pdfModeAnnotateBtn'}
-      title={title}
-      style={{ display: s.pdfVisible ? '' : 'none' }}
-      onClick={() => deps.onPdfMode(mode)}
-    >
-      <span>{label}</span>
-    </button>
-  );
-
   return (
     <>
       {s.breadcrumbPath ? <Breadcrumb path={s.breadcrumbPath} /> : <div className="breadcrumb" id="breadcrumb" />}
       <div className="spacer" />
-      {pdfBtn('select', '[𝐓 选择]', '文本选择模式')}
-      {pdfBtn('annotate', '[⬚ 批注]', '拉框批注模式')}
       <button
         className={`toolbar-text-button${s.diffActive ? ' active' : ''}`}
         id="diffButton"

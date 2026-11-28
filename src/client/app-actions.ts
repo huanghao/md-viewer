@@ -21,9 +21,6 @@ import { fetchSnapshot } from './api/snapshots';
 import { clearDiffMarkers } from './ui/doc-scrollbar';
 import { toolbarStore } from './toolbar/store';
 
-export let _setPendingAnnotation: ((ann: any, filePath: string, x: number, y: number) => void) | null = null;
-export function set_setPendingAnnotation(fn: typeof _setPendingAnnotation) { _setPendingAnnotation = fn; }
-
 // ── Theme ───────────────────────────────────────────────────────────────────
 export function applyTheme(): void {
   const mdCss = getMdThemeCss(state.config.markdownTheme || 'github');

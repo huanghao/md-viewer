@@ -19,19 +19,15 @@ export function flattenToc(items: TocItem[]): FlatTocItem[] {
 }
 
 export interface TocActiveKey {
-  page?: number;
   title?: string;
 }
 
 /**
- * 查找当前激活项：先按页码（PDF），否则按标题文本（MD），最后回退到锚点。
+ * 查找当前激活项：先按标题文本，找不到时回退到锚点。
  * 找不到返回 -1（即没有激活项）。
  */
 export function findActiveIndex(flat: FlatTocItem[], key: TocActiveKey | null): number {
   if (!key) return -1;
-  if (key.page !== undefined) {
-    return flat.findIndex((t) => t.pageNum === key.page);
-  }
   if (key.title) {
     const wanted = key.title.trim();
     const byTitle = flat.findIndex((t) => t.title.trim() === wanted);

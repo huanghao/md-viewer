@@ -16,7 +16,6 @@ import { loadConfig } from './config';
 import { storageGet, storageSet } from './utils/storage';
 import { createResizer } from './utils/resizer';
 import { globalOffsetForPosition, globalOffsetForPositionEnd, positionForGlobalOffset, placeFloating, getReaderText } from './annotation/position';
-import { currentPdfViewer } from './pdf-state';
 import { isResolvedAnn, getVisibleAnnotations as getVisibleAnnotationsUtil } from './annotation/query';
 import { recordSignal } from './utils/focus-signals';
 import { initAgentRunner, onAgentTabActivated } from './agent-runner';
@@ -282,8 +281,6 @@ function hideQuickAdd(clearPending = false): void {
   if (clearPending) {
     clearTempSelectionMark();
     state.pendingAnnotation = null;
-    const pdfViewer = currentPdfViewer ?? undefined;
-    pdfViewer?.clearTempRect();
     state.pendingAnnotationFilePath = null;
   }
 }
@@ -299,15 +296,6 @@ export function openTrayComposerFromPending(x?: number, y?: number): void {
   const el = getElements();
   if (!state.pendingAnnotation || !el.agentTrayComposer) return;
   applyTempSelectionMark();
-  const pdfViewer = currentPdfViewer ?? undefined;
-  const pendingAnn = state.pendingAnnotation as Annotation & {
-    page?: number;
-    rectCoords?: { x1: number; y1: number; x2: number; y2: number };
-  };
-  if (pdfViewer && pendingAnn?.page !== undefined && pendingAnn?.rectCoords) {
-    const { x1, y1, x2, y2 } = pendingAnn.rectCoords;
-    pdfViewer.drawTempRect(pendingAnn.page, x1, y1, x2, y2, 'yellow');
-  }
   composerStore.setDraft('tray', '');
   const left = typeof x === 'number' ? x : (el.quickAddWrap ? Number.parseFloat(el.quickAddWrap.style.left || '0') : 0);
   const top = typeof y === 'number' ? y : (el.quickAddWrap ? Number.parseFloat(el.quickAddWrap.style.top || '0') : 0);
@@ -337,15 +325,6 @@ export function openComposerFromPending(x?: number, y?: number): void {
   const el = getElements();
   if (!state.pendingAnnotation || !el.composer) return;
   applyTempSelectionMark();
-  const pdfViewer = currentPdfViewer ?? undefined;
-  const pendingAnn = state.pendingAnnotation as Annotation & {
-    page?: number;
-    rectCoords?: { x1: number; y1: number; x2: number; y2: number };
-  };
-  if (pdfViewer && pendingAnn?.page !== undefined && pendingAnn?.rectCoords) {
-    const { x1, y1, x2, y2 } = pendingAnn.rectCoords;
-    pdfViewer.drawTempRect(pendingAnn.page, x1, y1, x2, y2, 'yellow');
-  }
   composerStore.setDraft('comment', '');
   const left = typeof x === 'number' ? x : (el.quickAddWrap ? Number.parseFloat(el.quickAddWrap.style.left || '0') : 0);
   const top = typeof y === 'number' ? y : (el.quickAddWrap ? Number.parseFloat(el.quickAddWrap.style.top || '0') : 0);
@@ -388,16 +367,7 @@ function hideComposer(): void {
   el.composer.classList.add('hidden');
 }
 
-function clearTempSelectionMark(keepPdfTempMark = false): void {
-  // Clear PDF selection marks (blue pre-composer and yellow temp during composing)
-  const pdfSelector = keepPdfTempMark ? 'mark.pdf-selection-mark' : 'mark.pdf-selection-mark, mark.pdf-selection-mark-temp';
-  document.querySelectorAll(pdfSelector).forEach((mark) => {
-    const parent = mark.parentNode;
-    if (!parent) return;
-    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
-    parent.removeChild(mark);
-  });
-
+function clearTempSelectionMark(): void {
   const reader = document.getElementById('reader');
   if (!reader) return;
   const marks = Array.from(reader.querySelectorAll('.annotation-mark-temp'));
@@ -556,37 +526,22 @@ export function savePendingAnnotation(filePath: string): void {
 
   state.annotations.push(ann);
   persistAnnotation(filePath, ann, '创建评论失败');
-  const pdfViewer = currentPdfViewer ?? undefined;
-  pdfViewer?.clearTempRect();
   adjustAnnotationCount(filePath, +1);
   import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
-  // For PDF: keep pdf-selection-mark-temp alive until renderHighlights replaces it with permanent highlight
-  const isPdf = document.getElementById('content')?.hasAttribute('data-pdf');
-  if (isPdf) {
-    clearTempSelectionMark(true); // keep PDF temp mark
-    state.pendingAnnotation = null;
-    state.pendingAnnotationFilePath = null;
-    const composerEl = getElements();
-    composerStore.setDraft('comment', '');
-    composerEl.composer?.classList.add('hidden');
-  } else {
-    hideComposer();
-  }
-  afterAnnotationWrite(filePath, isPdf);
+  hideComposer();
+  afterAnnotationWrite(filePath);
   document.dispatchEvent(new CustomEvent('annotation:created', { detail: { annotation: ann, filePath } }));
 }
 
 export function removeAnnotation(id: string, filePath: string): void {
   const previous = state.annotations.slice();
   const removed = previous.find((a) => a.id === id);
-  const isPdf = document.getElementById('content')?.hasAttribute('data-pdf');
 
   // 乐观更新客户端状态
   state.annotations = state.annotations.filter((a) => a.id !== id);
   if (state.pinnedAnnotationId === id) { state.pinnedAnnotationId = null; hidePopover(true); }
   if (state.activeAnnotationId === id) { state.activeAnnotationId = null; }
-  afterAnnotationWrite(filePath, isPdf);
-  document.dispatchEvent(new CustomEvent('annotation:deleted', { detail: { id, filePath } }));
+  afterAnnotationWrite(filePath);
   if (removed && isOpen(removed.status as AnnotationStatus)) {
     adjustAnnotationCount(filePath, -1);
     import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
@@ -601,7 +556,7 @@ export function removeAnnotation(id: string, filePath: string): void {
         import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
       }
       showError(`删除评论失败: ${error?.message || '未知错误'}`);
-      afterAnnotationWrite(filePath, isPdf);
+      afterAnnotationWrite(filePath);
     });
   };
 
@@ -611,7 +566,7 @@ export function removeAnnotation(id: string, filePath: string): void {
       adjustAnnotationCount(filePath, +1);
       import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
     }
-    afterAnnotationWrite(filePath, isPdf);
+    afterAnnotationWrite(filePath);
   };
 
   if (loadConfig().optimisticUndo !== false) {
@@ -630,15 +585,11 @@ function jumpToAnnotation(id: string, behavior: ScrollBehavior = 'smooth'): void
   const mark = document.querySelector(`[data-annotation-id="${id}"]`) as HTMLElement | null;
   if (!mark) return;
 
-  // Check if this is a PDF annotation (inside pdf-viewer-container)
-  const isPdf = mark.closest('.pdf-viewer-container') !== null;
-
   const contentRect = el.content.getBoundingClientRect();
   const markRect = mark.getBoundingClientRect();
   const currentTop = el.content.scrollTop;
   const targetTop = currentTop + (markRect.top - contentRect.top);
-  const topPadding = isPdf ? 100 : 56;
-  const finalTop = Math.max(0, targetTop - topPadding);
+  const finalTop = Math.max(0, targetTop - 56);
   el.content.scrollTo({ top: finalTop, behavior });
 }
 
@@ -647,34 +598,14 @@ function setActiveAnnotation(id: string | null, filePath: string | null): void {
   applyAnnotations();
   if (id) {
     state.pinnedAnnotationId = id;
-    // Show popover after scroll completes. For PDF rect anchors we need accurate
-    // getBoundingClientRect, so we use 'instant' scroll then rAF.
     const ann = state.annotations.find((item) => item.id === id);
     const mark = document.querySelector(`[data-annotation-id="${id}"]`) as HTMLElement | null;
-    const isPdfRect = mark?.classList.contains('pdf-rect-anchor') && mark.dataset.rectX2;
-    if (isPdfRect) {
-      jumpToAnnotation(id, 'instant');
-      requestAnimationFrame(() => {
-        const m = document.querySelector(`[data-annotation-id="${id}"]`) as HTMLElement | null;
-        if (!ann || !m) return;
-        const x2 = parseFloat(m.dataset.rectX2!);
-        const y2 = parseFloat(m.dataset.rectY2 || '0');
-        const s = parseFloat(m.dataset.rectScale || '1.5');
-        const x1 = parseFloat(m.style.left) / s;
-        const y1 = parseFloat(m.style.top) / s;
-        const anchorRect = m.getBoundingClientRect();
-        const screenX = anchorRect.left + (x2 - x1) * s;
-        const screenY = anchorRect.top + (y2 - y1) * s;
-        showPopover(ann, screenX + 8, screenY + 8);
-      });
-    } else {
-      jumpToAnnotation(id, 'smooth');
-      requestAnimationFrame(() => {
-        if (!ann || !mark) return;
-        const rect = mark.getBoundingClientRect();
-        showPopover(ann, rect.right + 8, rect.top + 8);
-      });
-    }
+    jumpToAnnotation(id, 'smooth');
+    requestAnimationFrame(() => {
+      if (!ann || !mark) return;
+      const rect = mark.getBoundingClientRect();
+      showPopover(ann, rect.right + 8, rect.top + 8);
+    });
   }
   renderAnnotationList(filePath);
 }
@@ -704,12 +635,11 @@ function toggleResolved(id: string, filePath: string): void {
   const nextStatus = ann.status === 'resolved'
     ? ((ann.confidence || 0) <= 0 ? 'unanchored' : 'anchored')
     : 'resolved';
-  const isPdf = document.getElementById('content')?.hasAttribute('data-pdf');
 
   // 乐观更新客户端状态
   ann.status = nextStatus;
   hidePopover(true);
-  afterAnnotationWritePdf(filePath, isPdf);
+  afterAnnotationWrite(filePath);
   if (isOpen(previousStatus as AnnotationStatus) && nextStatus === 'resolved') {
     adjustAnnotationCount(filePath, -1);
   } else if (previousStatus === 'resolved' && isOpen(nextStatus as AnnotationStatus)) {
@@ -734,7 +664,7 @@ function toggleResolved(id: string, filePath: string): void {
         adjustUnanchoredCount(filePath, -1);
       }
       showError(`更新评论状态失败: ${error?.message || '未知错误'}`);
-      afterAnnotationWritePdf(filePath, isPdf);
+      afterAnnotationWrite(filePath);
       import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
     });
   };
@@ -750,7 +680,7 @@ function toggleResolved(id: string, filePath: string): void {
     } else if (previousStatus === 'resolved' && nextStatus === 'unanchored') {
       adjustUnanchoredCount(filePath, -1);
     }
-    afterAnnotationWritePdf(filePath, isPdf);
+    afterAnnotationWrite(filePath);
     import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
   };
 
@@ -774,14 +704,13 @@ function resolveAllOpen(filePath: string): void {
   const previous = targets.map((a) => ({ id: a.id, status: a.status as AnnotationStatus }));
   const openCount = previous.filter((p) => isOpen(p.status)).length;
   const unanchoredCount = previous.filter((p) => isUnanchored(p.status)).length;
-  const isPdf = document.getElementById('content')?.hasAttribute('data-pdf');
 
   // 乐观更新客户端状态
   targets.forEach((a) => { a.status = 'resolved'; });
   hidePopover(true);
   if (openCount) adjustAnnotationCount(filePath, -openCount);
   if (unanchoredCount) adjustUnanchoredCount(filePath, -unanchoredCount);
-  afterAnnotationWritePdf(filePath, isPdf);
+  afterAnnotationWrite(filePath);
   import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
 
   const revert = () => {
@@ -791,7 +720,7 @@ function resolveAllOpen(filePath: string): void {
     });
     if (openCount) adjustAnnotationCount(filePath, +openCount);
     if (unanchoredCount) adjustUnanchoredCount(filePath, +unanchoredCount);
-    afterAnnotationWritePdf(filePath, isPdf);
+    afterAnnotationWrite(filePath);
     import('./ui/sidebar').then(({ renderSidebar }) => renderSidebar());
   };
 
@@ -812,15 +741,8 @@ function resolveAllOpen(filePath: string): void {
 }
 
 // 写操作完成后的统一收尾：同步正文高亮 + 侧边栏列表
-function afterAnnotationWrite(filePath: string, isPdf: boolean | undefined): void {
-  if (!isPdf) applyAnnotations();
-  renderAnnotationList(filePath);
-}
-
-// 同上，但 PDF 模式下用 CustomEvent 触发高亮重绘（PDF viewer 监听此事件）
-function afterAnnotationWritePdf(filePath: string, isPdf: boolean | undefined): void {
-  if (!isPdf) applyAnnotations();
-  else document.dispatchEvent(new CustomEvent('annotation:highlights-changed'));
+function afterAnnotationWrite(filePath: string): void {
+  applyAnnotations();
   renderAnnotationList(filePath);
 }
 
@@ -1315,14 +1237,6 @@ export function initAnnotationElements(): void {
     syncPinnedPopoverPosition();
   });
 
-  // PDF annotation popover 事件
-  document.addEventListener('pdf:show-popover', (e: Event) => {
-    const { annotation, x, y } = (e as CustomEvent).detail;
-    if (annotation) {
-      showPopover(annotation, x, y);
-    }
-  });
-
   document.addEventListener('mousedown', (event) => {
     const target = event.target as Node;
     const els = getElements();
@@ -1430,10 +1344,4 @@ export function initAnnotationElements(): void {
 
   // 刷新页面后恢复上次停留的 tab（评论/Agent），跟密度/筛选那些偏好一个存法
   switchAnnotationTab(_currentAnnotationTab);
-}
-
-export function setPendingAnnotation(annotation: Annotation, filePath: string, clientX?: number, clientY?: number): void {
-  state.pendingAnnotation = annotation;
-  state.pendingAnnotationFilePath = filePath;
-  openComposerFromPending(clientX, clientY);
 }

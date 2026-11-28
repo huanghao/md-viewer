@@ -1,12 +1,9 @@
 import { createStore } from '../utils/create-store';
 
-export type PdfMode = 'select' | 'annotate';
 
 export interface ToolbarState {
   /** 面包屑显示的文件路径；null 表示不显示 */
   breadcrumbPath: string | null;
-  pdfVisible: boolean;
-  pdfMode: PdfMode;
   diffVisible: boolean;
   diffActive: boolean;
   refreshVisible: boolean;
@@ -16,8 +13,6 @@ export interface ToolbarState {
 
 const store = createStore<ToolbarState>({
   breadcrumbPath: null,
-  pdfVisible: false,
-  pdfMode: 'select',
   diffVisible: false,
   diffActive: false,
   refreshVisible: false,
@@ -36,9 +31,6 @@ export const toolbarStore = {
   subscribe: store.subscribe,
   setBreadcrumb(path: string | null): void {
     set({ breadcrumbPath: path });
-  },
-  setPdf(visible: boolean, mode: PdfMode): void {
-    set({ pdfVisible: visible, pdfMode: mode });
   },
   setDiff(patch: { visible?: boolean; active?: boolean }): void {
     set({ diffVisible: patch.visible ?? store.getState().diffVisible, diffActive: patch.active ?? store.getState().diffActive });

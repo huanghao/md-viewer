@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- In-app PDF preview, including PDF annotations, page navigation, and workspace indexing of PDFs. Existing annotation records remain in SQLite.
+- The retired translation API client and sidecar generator left in the PDF-to-Markdown tool.
+
 ## [0.5.0] - 2026-05-04
 
 ### Added

@@ -1,6 +1,6 @@
 // tests/unit/zoom-controls.test.ts
 import { describe, expect, it } from 'bun:test';
-import { clampZoom, zoomStep, pdfZoomKey, MD_ZOOM_MIN, MD_ZOOM_MAX, PDF_ZOOM_MIN, PDF_ZOOM_MAX, PDF_ZOOM_DEFAULT, ZOOM_STEP } from '../../src/client/zoom';
+import { clampZoom, zoomStep, MD_ZOOM_MIN, MD_ZOOM_MAX, ZOOM_STEP } from '../../src/client/zoom';
 
 describe('clampZoom', () => {
   it('clamps below min', () => expect(clampZoom(0.3, 0.5, 3.0)).toBe(0.5));
@@ -26,25 +26,9 @@ describe('double-clamp pattern (caller applies domain bounds)', () => {
     const result = clampZoom(zoomStep(MD_ZOOM_MIN, -1), MD_ZOOM_MIN, MD_ZOOM_MAX);
     expect(result).toBe(MD_ZOOM_MIN);
   });
-  it('PDF zoom at max clamps correctly', () => {
-    const result = clampZoom(zoomStep(PDF_ZOOM_MAX, +1), PDF_ZOOM_MIN, PDF_ZOOM_MAX);
-    expect(result).toBe(PDF_ZOOM_MAX);
-  });
-  it('PDF zoom at min clamps correctly', () => {
-    const result = clampZoom(zoomStep(PDF_ZOOM_MIN, -1), PDF_ZOOM_MIN, PDF_ZOOM_MAX);
-    expect(result).toBe(PDF_ZOOM_MIN);
-  });
 });
 
 describe('constants', () => {
-  it('PDF_ZOOM_DEFAULT is 1.5', () => expect(PDF_ZOOM_DEFAULT).toBe(1.5));
   it('ZOOM_STEP is 0.25', () => expect(ZOOM_STEP).toBe(0.25));
   it('MD range is 0.5–2.0', () => { expect(MD_ZOOM_MIN).toBe(0.5); expect(MD_ZOOM_MAX).toBe(2.0); });
-  it('PDF range is 0.5–3.0', () => { expect(PDF_ZOOM_MIN).toBe(0.5); expect(PDF_ZOOM_MAX).toBe(3.0); });
-});
-
-describe('pdfZoomKey', () => {
-  it('generates correct localStorage key', () => {
-    expect(pdfZoomKey('/docs/report.pdf')).toBe('md-viewer:pdf-zoom:/docs/report.pdf');
-  });
 });

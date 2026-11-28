@@ -165,7 +165,7 @@ CSS 方案定为 **Tailwind CSS v4**，与 React 迁移配合。顺序上 token 
 
 **配色（2026-10-27）**：最终采用 english-coach 的配色（暖灰中性色 + 单一蓝色强调色，深色为偏绿的深灰），颜色 token 精简到 33 个（强调色透明度、success 两档、accent-strong、mark 副色等合并）。下面是深色模式的实现记录。
 
-**深色模式（跟随系统，2026-10-27）**：`tokens.css` 加了 `color-scheme: light dark` 与 `@media (prefers-color-scheme: dark)` 覆盖块；`styles.css` 里约 240 处颜色字面量按语义（文字/背景/边框的灰阶、accent/error/success/warning 色系、批注「纸色」`--mark-*`、diff 强调色、滚动条）并入变量，灰阶因此有轻微合并（浅色外观可能有极小色差）；正文换用 github-markdown-css 5.9.0 官方 auto 版（变量 + 深浅两套）；代码主题「GitHub」改为跟随系统；Notion / Bear 主题各加深色块。保留不变的是与模式无关的遮罩和深色提示条。
+**深色模式（跟随系统，2026-10-27）**：`tokens.css` 加了 `color-scheme: light dark` 与 `@media (prefers-color-scheme: dark)` 覆盖块；`styles.css` 里约 240 处颜色字面量按语义（文字/背景/边框的灰阶、accent/error/success/warning 色系、批注「纸色」`--mark-*`、diff 强调色、滚动条）并入变量，灰阶因此有轻微合并（浅色外观可能有极小色差）；正文换用 github-markdown-css 5.9.0 官方 auto 版（变量 + 深浅两套）；代码主题「GitHub」改为跟随系统。保留不变的是与模式无关的遮罩和深色提示条。
 
 ### 9.4 验收
 
@@ -257,7 +257,6 @@ CSS 方案定为 **Tailwind CSS v4**，与 React 迁移配合。顺序上 token 
 - ~~P1 UI 导入入口 `main.ts`~~ 已修复（`792d004`）：`renderAll`、主题预览改为注入回调。
 - ~~P1 动态导入 `./sidebar`~~ 已修复（`33404ac`）：13 处（原估计 20 处）改为 `WorkspaceCallbacks.renderSidebar` 注入。
 - ~~P1 写接口缺同源校验~~ 已修复（`db054bf`）：`src/origin-guard.ts` 对带 `Origin` 且与请求地址不一致的非安全方法返回 403；无 `Origin` 的 CLI 请求放行。
-- ~~安全：Agent 命令形状未校验~~ 已修复（`75a5b84`）：`validateAgentCommand` 只接受非空字符串数组（数量、长度、NUL 有上限）；`model` 必须为字符串。
 - ~~链接跳转错误常驻~~ 已修复（`c73a651`）：加载错误 6 秒自动消失。
 - ~~P3 store 样板重复~~ 已修复（`38893c4`）：`utils/create-store.ts`，12 个 store 迁移，对外 API 不变（`agent/store.ts` 为 reducer 形式，未纳入）。
 - ~~P1 `renderSidebar()` 同一事件内多次重绘~~ 部分修复（`2a8c910`）：调用改为 `requestSidebarRender()`，同一同步段内合并为一次微任务重绘。`renderSidebar` 本身未变。
@@ -284,6 +283,6 @@ CSS 方案定为 **Tailwind CSS v4**，与 React 迁移配合。顺序上 token 
 - ~~快捷键帮助弹层~~ 已删除（`794fb71`）：提交 `a20b52b` 已移除 `?` 键与按钮，模块无入口，属于死代码。
 - ~~P2 目录面板 `innerHTML`~~ 已迁移：`toc/`（store + 纯逻辑 `logic.ts` + React 组件 `TocPanel.tsx`），`toc-manager.ts` 只负责数据与滚动监听（不再挂在 DOM 属性上）。标题栏、收起按钮、激活项、加载/无目录/出错占位与原来的行为一致。
 - P2 仍有 `innerHTML`：`diff-view.ts` 与 `content-renderer.ts` 的正文内容（属于 §4.5 规定的命令式内容区，内容经消毒或转义，保留）。
-- 安全：`/api/workspace-agent-command` 与 Agent 进程派生的剩余参数（`model`、`provider`、`thinking`）只做了类型检查，没有白名单；它们作为独立参数传给 CLI，不经过 shell。
+- 安全：Agent 进程派生的参数（`model`、`provider`、`thinking`）只做了类型检查，没有白名单；它们作为独立参数传给 CLI，不经过 shell。
 
 每一步都必须保持 `bun test tests/unit`、`go test -race ./cmd/workspace-scanner`、`bun run build` 通过。

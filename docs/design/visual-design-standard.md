@@ -305,74 +305,9 @@ resolved 批注边框（`border-left-color: #8b949e`）保持不变，本来就�
 
 ---
 
-## 14. Theme 系统与视觉元素的关系
+## 14. 跟随系统的配色
 
-### 架构
-
-Theme 系统分两层，各自独立，互不干扰：
-
-```
-┌─────────────────────────────────────────────────────┐
-│  UI Shell（css.ts）                                  │
-│  工具栏、侧边栏、按钮、badge、列表项……               │
-│  硬编码颜色，不受 theme 切换影响                     │
-├─────────────────────────────────────────────────────┤
-│  Markdown Theme（<style id="theme-md-css">）         │
-│  .markdown-body 内所有排版样式                       │
-│  GitHub / Notion / Bear 三选一，可运行时切换          │
-├─────────────────────────────────────────────────────┤
-│  Highlight Theme（<style id="theme-hl-css">）        │
-│  代码块语法高亮颜色                                  │
-│  GitHub Light / GitHub Dark / Atom One Dark 三选一   │
-└─────────────────────────────────────────────────────┘
-```
-
-### 实现方式
-
-HTML 初始时注入两个 `<style>` 标签（`html.ts` 第 68-69 行），默认值为 GitHub 主题：
-
-```html
-<style id="theme-md-css">/* github markdown css */</style>
-<style id="theme-hl-css">/* highlight github css */</style>
-```
-
-用户在设置里切换主题时，`applyTheme()` 直接替换这两个标签的 `textContent`，无需重新渲染内容。
-
-### 各主题覆盖范围
-
-| 主题 | 类型 | 覆盖的 CSS 类 | 覆盖内容 |
-|------|------|-------------|---------|
-| GitHub（默认） | Markdown | `.markdown-body` | 完整 github-markdown-css，字号 16px，行高 1.5 |
-| Notion | Markdown | `.markdown-body` | 在 GitHub 基础上叠加：字体 ui-sans-serif，行高 1.75，颜色 #37352f，去掉标题下划线 |
-| Bear / iA Writer | Markdown | `.markdown-body` | 叠加：衬线字体 Georgia，行高 1.8，更大字号，更宽行间距 |
-| GitHub Light | Highlight | `.hljs` | 浅色代码高亮 |
-| GitHub Dark | Highlight | `.hljs` | 深色代码高亮 |
-| Atom One Dark | Highlight | `.hljs` | 深色代码高亮（暖色调） |
-
-### 哪些视觉元素受 theme 影响
-
-**受影响（在 `.markdown-body` 内）**：
-- 正文字体、字号、行高、颜色
-- 标题样式（字重、边框、间距）
-- 链接颜色
-- 行内代码背景和颜色
-- 代码块背景（Markdown theme 控制容器，Highlight theme 控制 token 颜色）
-- 引用块、表格、分割线
-
-**不受影响（UI Shell，css.ts 硬编码）**：
-- 工具栏、侧边栏、批注栏
-- 所有按钮、搜索框、列表项
-- Badge、Toast、对话框
-- 面包屑、tab 标题
-
-### 问题
-
-**UI Shell 颜色与 Markdown theme 颜色没有关联**。例如：
-- GitHub theme 正文色 `#24292e`，UI Shell 主文字也是 `#24292e`——偶然一致
-- Notion theme 正文色 `#37352f`，但 UI Shell 仍是 `#24292e`——切换主题后正文和 UI 颜色不一致
-- Bear theme 背景白色，但如果未来加深色 Markdown theme，UI Shell 没有对应的暗色模式
-
-**结论**：Theme 系统目前只管内容区排版，UI Shell 是独立的一套，两者没有 token 共享。这在当前三个主题下问题不大（都是浅色），若要支持暗色模式则需要重新设计。
+界面使用 `tokens.css` 中的浅色和深色 token。Markdown 正文使用自带的 GitHub Markdown 样式，代码语法高亮使用 GitHub 浅色样式并在 `styles.css` 内补充深色配色。浏览器通过 `prefers-color-scheme` 切换配色。
 
 ---
 

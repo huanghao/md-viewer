@@ -42,10 +42,6 @@ export interface AppConfig {
   focusWindowKey: '8h' | '2d' | '1w' | '1m';
   focusActiveTypes: string[];
   focusStrategies: string[]; // 最近视图排序依据，多选：'mtime'（写）、'open'（读）
-  markdownTheme: string;  // 'github' | 'notion' | 'bear'
-  codeTheme: string;      // 'github' | 'github-dark' | 'atom-one-dark'
-  mathInline: boolean;    // render $...$ inline math (disable if $ is used as currency)
-  workspacePollInterval: number; // workspace tree polling interval in ms
   optimisticUndo: boolean;      // delay destructive annotation ops to allow undo (default on)
   workspaces: Workspace[];
 }
@@ -112,7 +108,3 @@ export interface PathDetectResponse {
   isUrl?: boolean;
   error?: string;
 }
-
-export type RagStatus =
-  | { available: false }
-  | { available: true; indexedChunks?: number; indexing?: boolean; progress?: number };

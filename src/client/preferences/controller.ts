@@ -2,18 +2,15 @@ import { state } from '../state';
 import { saveConfig } from '../config';
 import { showError, showSuccess } from '../ui/toast';
 
-export type PrefTab = '外观' | '快捷键' | '评论' | 'Agent';
+export type PrefTab = '快捷键' | '评论' | 'Agent';
 
 interface PrefsState {
   open: boolean;
   tab: PrefTab;
 }
 
-let current: PrefsState = { open: false, tab: '外观' };
+let current: PrefsState = { open: false, tab: '评论' };
 const listeners = new Set<() => void>();
-
-// 打开时记下的主题与公式设置；取消时用来还原（预览是实时生效的）
-let saved = { markdownTheme: 'github', codeTheme: 'github', mathInline: true };
 
 // 当前标签页注册的保存逻辑；没有注册时只保存配置本身（快捷键标签页的情况）
 let saver: (() => Promise<void>) | null = null;
@@ -40,11 +37,6 @@ export function setPrefTab(tab: PrefTab): void {
 }
 
 export function openPreferences(): void {
-  saved = {
-    markdownTheme: state.config.markdownTheme || 'github',
-    codeTheme: state.config.codeTheme || 'github',
-    mathInline: state.config.mathInline !== false,
-  };
   emit({ open: true });
 }
 
@@ -65,26 +57,6 @@ export async function savePreferences(): Promise<void> {
   } catch (err: any) {
     showError('保存失败: ' + err.message);
   }
-}
-
-export function cancelPreferences(): void {
-  state.config.markdownTheme = saved.markdownTheme;
-  state.config.codeTheme = saved.codeTheme;
-  state.config.mathInline = saved.mathInline;
-  applyThemeLive();
-  closePreferences();
-}
-
-let themeApplier: (() => void) | null = null;
-
-/** 组合根注入主题应用函数（applyTheme 位于 app-actions，本模块不直接依赖它） */
-export function setThemeApplier(fn: () => void): void {
-  themeApplier = fn;
-}
-
-/** 主题选择即时预览 */
-export function applyThemeLive(): void {
-  themeApplier?.();
 }
 
 export async function saveConfigAndNotify(): Promise<void> {

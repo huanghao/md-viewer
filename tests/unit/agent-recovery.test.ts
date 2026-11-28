@@ -11,7 +11,7 @@ import {
 } from "../../src/agent-recovery";
 import {
   ensureAgentSessionId,
-  getAgentRuns,
+  getRunsBySession,
   getAgentSession,
   insertAgentRun,
   setAgentRunPid,
@@ -91,7 +91,7 @@ describe("recoverStuckAgentRuns", () => {
 
     const r = recoverStuckAgentRuns();
     expect(r.finalized).toBeGreaterThanOrEqual(1);
-    const run = getAgentRuns(docPath)[0];
+    const run = getRunsBySession(sessionId)[0];
     expect(run.status).toBe("error");
     expect(getAgentSession(docPath)?.running).toBe(false);
   });
@@ -107,7 +107,7 @@ describe("recoverStuckAgentRuns", () => {
       setAgentRunPid("run-alive", proc.pid);
       const r = recoverStuckAgentRuns();
       expect(r.reattached).toBe(1);
-      expect(getAgentRuns(docPath)[0].status).toBe("running");
+      expect(getRunsBySession(sessionId)[0].status).toBe("running");
       expect(getAgentSession(docPath)?.running).toBe(true);
       expect(tryMarkAgentRunning(docPath, "another")).toBe(false);
     } finally {

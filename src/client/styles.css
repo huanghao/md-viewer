@@ -2385,32 +2385,6 @@
       letter-spacing: 0.06em;
       margin-bottom: 10px;
     }
-    .settings-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 4px 0;
-    }
-    .settings-label {
-      font-size: var(--text-sm);
-      color: var(--color-text-primary);
-      flex-shrink: 0;
-    }
-    .settings-select {
-      font-size: 12px;
-      padding: 3px 8px;
-      border: 1px solid var(--color-border-subtle);
-      border-radius: var(--radius-md);
-      background: var(--color-surface);
-      color: var(--color-text-primary);
-      cursor: pointer;
-    }
-    .settings-select:focus {
-      outline: none;
-      border-color: var(--color-accent);
-      box-shadow: 0 0 0 3px var(--color-accent-a10);
-    }
     .settings-toggle {
       display: flex;
       align-items: center;
@@ -2548,32 +2522,6 @@
     .settings-danger {
       color: var(--color-error);
     }
-    .settings-key-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      max-height: 140px;
-      overflow: auto;
-      padding: 8px;
-      border: 1px solid var(--color-border-subtle);
-      border-radius: var(--radius-lg);
-      background: var(--color-surface);
-    }
-    .settings-key-chip {
-      font-size: var(--text-xs);
-      line-height: 1;
-      color: var(--color-text-secondary);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-pill);
-      padding: 4px 8px;
-      background: var(--color-bg-subtle);
-    }
-    .settings-actions-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
     /* 设置按钮已统一为 toolbar-button 样式 */
 
     /* ==================== 圈点评论功能 ==================== */
@@ -2708,32 +2656,6 @@
       background: transparent;
       border-color: transparent;
       color: var(--color-text-secondary);
-    }
-    .agent-runs-table {
-      overflow-x: auto;
-    }
-    .agent-runs-table-inner {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: var(--text-sm);
-      white-space: nowrap;
-    }
-    .agent-runs-table-inner th,
-    .agent-runs-table-inner td {
-      padding: 4px 8px;
-      text-align: right;
-      border-bottom: 1px solid var(--color-border-subtle);
-    }
-    .agent-runs-table-inner th:first-child,
-    .agent-runs-table-inner td:first-child,
-    .agent-runs-table-inner th:nth-child(2),
-    .agent-runs-table-inner td:nth-child(2),
-    .agent-runs-table-inner th:nth-child(3),
-    .agent-runs-table-inner td:nth-child(3) {
-      text-align: left;
-    }
-    .agent-runs-table-inner tr.is-error {
-      color: var(--color-error);
     }
     .annotation-agent-tab {
       display: flex;
@@ -4198,22 +4120,6 @@
       border-top: 1px solid var(--color-border);
       flex-shrink: 0;
     }
-    .sync-dialog-button {
-      font-size: var(--text-sm);
-      padding: 6px 14px;
-      border: 1px solid var(--color-border-subtle);
-      border-radius: var(--radius-md);
-      background: var(--color-bg-subtle);
-      color: var(--color-text-primary);
-      cursor: pointer;
-    }
-    .sync-dialog-button:hover { background: var(--color-border); }
-    .sync-dialog-button.primary {
-      background: var(--color-accent);
-      border-color: var(--color-accent);
-      color: var(--color-text-inverse);
-    }
-    .sync-dialog-button.primary:hover { background: var(--color-accent-text); }
     .sync-dialog-btn {
       font-size: var(--text-sm);
       padding: 6px 14px;
@@ -4370,3 +4276,30 @@
         height: auto !important;
       }
     }
+
+/* GitHub code highlighting follows the system color scheme. */
+.hljs { background: transparent; }
+@media (prefers-color-scheme: dark) {
+  pre code.hljs { display: block; overflow-x: auto; padding: 1em; }
+  code.hljs { padding: 3px 5px; }
+  .hljs { color: #e6edf3; background: #0d1117; }
+  .hljs-doctag, .hljs-keyword, .hljs-meta .hljs-keyword,
+  .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_ { color: #ff7b72; }
+  .hljs-title, .hljs-title.class_, .hljs-title.class_.inherited__,
+  .hljs-title.function_ { color: #d2a8ff; }
+  .hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta,
+  .hljs-number, .hljs-operator, .hljs-selector-attr,
+  .hljs-selector-class, .hljs-selector-id, .hljs-variable { color: #79c0ff; }
+  .hljs-meta .hljs-string, .hljs-regexp, .hljs-string { color: #a5d6ff; }
+  .hljs-built_in, .hljs-symbol { color: #ffa657; }
+  .hljs-code, .hljs-comment, .hljs-formula { color: #8b949e; }
+  .hljs-name, .hljs-quote, .hljs-selector-pseudo, .hljs-selector-tag { color: #7ee787; }
+  .hljs-subst { color: #e6edf3; }
+  .hljs-section { color: #1f6feb; font-weight: bold; }
+  .hljs-bullet { color: #f2cc60; }
+  .hljs-emphasis { color: #e6edf3; font-style: italic; }
+  .hljs-strong { color: #e6edf3; font-weight: bold; }
+  .hljs-addition { color: #aff5b4; background-color: #033a16; }
+  .hljs-deletion { color: #ffdcd7; background-color: #67060c; }
+  .hljs { background: transparent; }
+}

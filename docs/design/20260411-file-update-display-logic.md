@@ -215,4 +215,4 @@ restoreState(loadFile)
 |------|---------|---------|
 | A | `addOrUpdateFile` (state.ts) | 写入 content 时，同步 `displayedModified = lastModified` |
 | B | `restoreState` (state.ts) | 用 `fileData.lastModified` 替代 `savedDisplayedModified` |
-| 轮询间隔 | `startWorkspacePolling` (main.ts) + `AppConfig` | 改为配置项，默认 5000ms |
+| 轮询间隔 | `startWorkspacePolling` (app-actions.ts) | 固定 5000ms |

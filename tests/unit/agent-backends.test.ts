@@ -96,16 +96,14 @@ backends:
     expect(shim).toContain('exec mc --code "$@"');
   });
 
-  it("uses workspace command only when no backend is explicitly requested", () => {
+  it("uses the default or explicitly requested backend", () => {
     tmpHome = mkdtempSync(join(tmpdir(), "mdv-agent-home-"));
     process.env.HOME = tmpHome;
     const backends = [backend({ name: "mc", command: "mc --code", default: true })];
 
-    const workspaceResolved = resolveAgentCommand(["custom-agent"], null, backends);
-    expect(workspaceResolved).toMatchObject({ command: ["custom-agent"], source: "workspace-command" });
+    expect(resolveAgentCommand(null, backends).backendName).toBe("mc");
 
-    const requestedResolved = resolveAgentCommand(["custom-agent"], "mc", backends);
-    expect(requestedResolved.source).toBe("backend");
+    const requestedResolved = resolveAgentCommand("mc", backends);
     expect(requestedResolved.backendName).toBe("mc");
     expect(requestedResolved.command[0]).toContain("mc.sh");
   });

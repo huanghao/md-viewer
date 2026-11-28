@@ -19,7 +19,6 @@ import { mountToolbar } from './toolbar';
 import { mountToastStack, showError } from './ui/toast';
 import { subscribeState } from './state';
 import { showPreferences } from './ui/preferences';
-import { setThemeApplier } from './preferences/controller';
 
 import { initDispatcher } from './keybindings';
 import { initQuickOpen, showQuickOpen } from './ui/quick-open';
@@ -66,7 +65,6 @@ import {
 import { renderMath } from './utils/math-render';
 import { initSSEConnection, connectSSE } from './sse-connection';
 import {
-  applyTheme,
   renderAll,
   onFileLoaded,
   syncAnnotationsForCurrentFile,
@@ -148,7 +146,6 @@ import {
   // 补全缺失的 createdAt / gitCreatedAt（后台）
   backfillMissingCreatedTimes();
 
-  applyTheme();
 
   console.time('[init] hydrateExpandedWorkspaces');
   const failedWorkspaceIds = await hydrateExpandedWorkspaces();
@@ -228,7 +225,6 @@ import {
     renderSidebar,
   });
   // 偏好面板的主题即时预览：由组合根注入，避免 preferences 导入入口模块
-  setThemeApplier(applyTheme);
 
   // 文档标签栏：React 渲染，这里注入动作
   // 标签栏与文件列表共用同一份排序状态

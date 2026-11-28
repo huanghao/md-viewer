@@ -10,7 +10,7 @@ import './styles.css';
 // 本地 otel 接入，需在其它模块发起 fetch 之前注册好 instrumentation
 import './otel';
 
-export { applyTheme, renderAll, scrollContentToTop } from './app-actions';
+export { renderAll, scrollContentToTop } from './app-actions';
 export {
   SIDEBAR_WIDTH_STORAGE_KEY,
   SIDEBAR_DEFAULT_WIDTH,

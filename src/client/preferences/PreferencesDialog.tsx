@@ -1,10 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { AgentTab } from './AgentTab';
-import { AppearanceTab } from './AppearanceTab';
 import { CommentsTab } from './CommentsTab';
 import { KeybindingsTab } from './KeybindingsTab';
 import {
-  cancelPreferences,
   closePreferences,
   prefsStore,
   savePreferences,
@@ -13,7 +11,6 @@ import {
 } from './controller';
 
 const TABS: Array<{ id: PrefTab }> = [
-  { id: '外观' },
   { id: '快捷键' },
   { id: '评论' },
   { id: 'Agent' },
@@ -48,14 +45,13 @@ export function PreferencesDialog() {
             ))}
           </nav>
           <div className="preferences-content" id="prefContent">
-            {tab === '外观' && <AppearanceTab />}
             {tab === '快捷键' && <KeybindingsTab />}
             {tab === '评论' && <CommentsTab />}
             {tab === 'Agent' && <AgentTab />}
           </div>
         </div>
         <div className="preferences-footer">
-          <button className="preferences-btn" id="prefCancel" onClick={cancelPreferences}>取消</button>
+          <button className="preferences-btn" id="prefCancel" onClick={closePreferences}>取消</button>
           <button className="preferences-btn primary" id="prefSave" onClick={() => void savePreferences()}>保存</button>
         </div>
       </div>

@@ -403,22 +403,6 @@ function rowToRun(row: any): AgentRun {
   };
 }
 
-export function getAgentRuns(docPath: string, limit = 20): AgentRun[] {
-  const path = normalizeDocPath(docPath);
-  const rows = getDb().query(
-    "SELECT * FROM agent_runs WHERE doc_path = ? ORDER BY started_at DESC LIMIT ?"
-  ).all(path, limit) as any[];
-  return rows.map(rowToRun);
-}
-
-export interface AgentUsageSummary {
-  workspacePath: string | null;
-  runCount: number;
-  totalCostUsd: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-}
-
 export function sessionHasHistory(sessionId: string): boolean {
   const row = getDb().query("SELECT 1 FROM agent_runs WHERE session_id = ? LIMIT 1").get(sessionId);
   return !!row;
@@ -430,27 +414,4 @@ export function getRunsBySession(sessionId: string, limit = 200): AgentRun[] {
     "SELECT * FROM agent_runs WHERE session_id = ? ORDER BY started_at ASC LIMIT ?"
   ).all(sessionId, limit) as any[];
   return rows.map(rowToRun);
-}
-
-export function listRecentAgentRuns(limit = 50, workspacePath?: string): AgentRun[] {
-  const rows = workspacePath
-    ? getDb().query("SELECT * FROM agent_runs WHERE workspace_path = ? ORDER BY started_at DESC LIMIT ?").all(workspacePath, limit) as any[]
-    : getDb().query("SELECT * FROM agent_runs ORDER BY started_at DESC LIMIT ?").all(limit) as any[];
-  return rows.map(rowToRun);
-}
-
-export function getAgentUsageSummary(sinceMs: number): AgentUsageSummary[] {
-  const rows = getDb().query(`
-    SELECT
-      workspace_path AS workspacePath,
-      COUNT(*) AS runCount,
-      COALESCE(SUM(cost_usd), 0) AS totalCostUsd,
-      COALESCE(SUM(input_tokens), 0) AS totalInputTokens,
-      COALESCE(SUM(output_tokens), 0) AS totalOutputTokens
-    FROM agent_runs
-    WHERE started_at >= ? AND status != 'running'
-    GROUP BY workspace_path
-    ORDER BY totalCostUsd DESC
-  `).all(sinceMs) as AgentUsageSummary[];
-  return rows;
 }

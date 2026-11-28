@@ -8,7 +8,6 @@ import { updateZoomDisplay } from './zoom-controller';
 import { loadFile } from './api/files';
 import { revealFileInWorkspace } from './workspace';
 import { scanWorkspace } from './workspace';
-import { getMdThemeCss, getHlThemeCss } from './themes/index';
 import { showSuccess } from './ui/toast';
 import {
   setAnnotations,
@@ -20,16 +19,6 @@ import { getDiffViewActive, setDiffViewActive } from './diff-view';
 import { fetchSnapshot } from './api/snapshots';
 import { clearDiffMarkers } from './ui/doc-scrollbar';
 import { toolbarStore } from './toolbar/store';
-
-// ── Theme ───────────────────────────────────────────────────────────────────
-export function applyTheme(): void {
-  const mdCss = getMdThemeCss(state.config.markdownTheme || 'github');
-  const hlCss = getHlThemeCss(state.config.codeTheme || 'github');
-  const mdStyle = document.getElementById('theme-md-css');
-  const hlStyle = document.getElementById('theme-hl-css');
-  if (mdStyle) mdStyle.textContent = mdCss;
-  if (hlStyle) hlStyle.textContent = hlCss;
-}
 
 // ── Annotation sync ─────────────────────────────────────────────────────────
 export function syncAnnotationsForCurrentFile(force = false): void {
@@ -199,5 +188,5 @@ export function startWorkspacePolling(): void {
     } finally {
       workspacePollRunning = false;
     }
-  }, state.config.workspacePollInterval ?? 5000);
+  }, 5000);
 }

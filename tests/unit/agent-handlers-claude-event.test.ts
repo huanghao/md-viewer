@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { agentSystemPromptArgs, buildSentPrompt, handleAgentEventLine } from "../../src/handlers/agent-handlers";
-import { ensureAgentSessionId, getAgentRuns, getAgentSession, insertAgentRun, tryMarkAgentRunning } from "../../src/agent-storage";
+import { ensureAgentSessionId, getRunsBySession, getAgentSession, insertAgentRun, tryMarkAgentRunning } from "../../src/agent-storage";
 import { resetDbForTesting } from "../../src/annotation-db";
 import type { AgentTranscriptMsg } from "../../src/agent-storage";
 
@@ -90,7 +90,7 @@ describe("handleAgentEventLine（claude stream-json）", () => {
     expect(transcript.at(-1)).toMatchObject({ kind: "result" });
     expect(transcript.at(-1)?.text).toContain("完成");
 
-    const runs = getAgentRuns(docPath);
+    const runs = getRunsBySession(getAgentSession(docPath)!.sessionId);
     expect(runs[0]).toMatchObject({ status: "success" });
     expect(runs[0].usage).toMatchObject({ inputTokens: 500, outputTokens: 80 });
     expect(getAgentSession(docPath)?.running).toBe(false);
@@ -106,7 +106,7 @@ describe("handleAgentEventLine（claude stream-json）", () => {
     expect(finalized).toBe(true);
     expect(transcript.at(-1)).toMatchObject({ kind: "error", text: "工具执行超时" });
 
-    const runs = getAgentRuns(docPath);
+    const runs = getRunsBySession(getAgentSession(docPath)!.sessionId);
     expect(runs[0]).toMatchObject({ status: "error", error: "工具执行超时" });
     expect(getAgentSession(docPath)?.running).toBe(false);
   });
@@ -134,7 +134,7 @@ describe("agentSystemPromptArgs", () => {
     expect(args[0]).toBe("--append-system-prompt");
     expect(args[1]).toContain("WebSearch");
   });
-  it("其它 backend 和 workspace 自定义命令不加这个参数", () => {
+  it("其它 backend不加这个参数", () => {
     expect(agentSystemPromptArgs("codex")).toEqual([]);
     expect(agentSystemPromptArgs(null)).toEqual([]);
   });

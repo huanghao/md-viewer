@@ -51,14 +51,6 @@ export interface AgentSessionSummary {
   firstPrompt: string | null;
 }
 
-export interface AgentUsageSummary {
-  workspacePath: string | null;
-  runCount: number;
-  totalCostUsd: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-}
-
 export interface AgentBackendStatus {
   name: string;
   description: string;
@@ -115,40 +107,6 @@ export async function linkAgentSession(path: string, sessionId: string): Promise
     body: JSON.stringify({ path, sessionId }),
   });
   await readJsonOrThrow(response);
-}
-
-export async function fetchAgentRuns(path: string): Promise<AgentRun[]> {
-  const response = await fetch(`/api/agent/runs?path=${encodeURIComponent(path)}`);
-  const data = await readJsonOrThrow(response);
-  return Array.isArray(data?.runs) ? data.runs : [];
-}
-
-export async function fetchRecentAgentRuns(limit = 50, workspace?: string): Promise<AgentRun[]> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (workspace) params.set('workspace', workspace);
-  const response = await fetch(`/api/agent/runs/recent?${params}`);
-  const data = await readJsonOrThrow(response);
-  return Array.isArray(data?.runs) ? data.runs : [];
-}
-
-export async function fetchAgentUsage(sinceDays = 30): Promise<AgentUsageSummary[]> {
-  const response = await fetch(`/api/agent/usage?sinceDays=${sinceDays}`);
-  const data = await readJsonOrThrow(response);
-  return Array.isArray(data?.summary) ? data.summary : [];
-}
-
-export async function fetchWorkspaceAgentCommand(path: string): Promise<string[] | null> {
-  const response = await fetch(`/api/workspace-agent-command?path=${encodeURIComponent(path)}`);
-  const data = await readJsonOrThrow(response);
-  return data?.command ?? null;
-}
-
-export async function saveWorkspaceAgentCommand(path: string, command: string[] | null): Promise<void> {
-  await fetch('/api/workspace-agent-command', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path, command }),
-  });
 }
 
 export async function fetchAgentBackends(): Promise<AgentBackendStatus[]> {

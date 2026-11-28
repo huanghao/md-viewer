@@ -3,17 +3,14 @@ import { randomUUID } from "crypto";
 import type { Context } from "hono";
 import { broadcastEvent } from "../sse.ts";
 import { listAgentBackendStatuses, resolveAgentCommand } from "../agent-backends.ts";
-import { findWorkspaceForPath, getWorkspaceAgentCommand } from "../workspace-storage.ts";
+import { findWorkspaceForPath } from "../workspace-storage.ts";
 import {
   ensureAgentSessionId,
   finishAgentRun,
-  getAgentRuns,
   getEffectiveAgentSession,
-  getAgentUsageSummary,
   getRunsBySession,
   insertAgentRun,
   listAgentSessionsForWorkspace,
-  listRecentAgentRuns,
   markAgentIdle,
   setAgentRunPid,
   resetAgentSessionId,
@@ -131,9 +128,9 @@ export async function handleStartAgentRun(c: Context) {
   }
 
   let agentCommand: string[];
-  let backendName: string | null;
+  let backendName: string;
   try {
-    const resolved = resolveAgentCommand(workspacePath ? getWorkspaceAgentCommand(workspacePath) : null, body?.backend?.trim() || null);
+    const resolved = resolveAgentCommand(body?.backend?.trim() || null);
     agentCommand = resolved.command;
     backendName = resolved.backendName;
   } catch (error: any) {
@@ -365,24 +362,6 @@ export function handleAgentEventLine(line: string, runId: string, docPath: strin
   markAgentIdle(docPath);
   broadcastEvent({ type: "agent-run-status", runId, docPath, status, usage });
   return true;
-}
-
-export async function handleGetAgentRuns(c: Context) {
-  const path = c.req.query("path");
-  if (!path) return c.json({ error: "缺少 path 参数" }, 400);
-  return c.json({ runs: getAgentRuns(resolve(path)) });
-}
-
-export async function handleListRecentAgentRuns(c: Context) {
-  const limit = Math.min(Number(c.req.query("limit") ?? "50"), 200);
-  const workspace = c.req.query("workspace") || undefined;
-  return c.json({ runs: listRecentAgentRuns(limit, workspace) });
-}
-
-export async function handleGetAgentUsage(c: Context) {
-  const sinceDays = Number(c.req.query("sinceDays") ?? "30");
-  const sinceMs = Date.now() - Math.max(1, sinceDays) * 24 * 60 * 60 * 1000;
-  return c.json({ summary: getAgentUsageSummary(sinceMs) });
 }
 
 export function handleGetAgentSession(c: Context) {

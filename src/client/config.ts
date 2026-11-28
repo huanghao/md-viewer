@@ -9,10 +9,6 @@ export const defaultConfig: AppConfig = {
   focusWindowKey: '8h',
   focusActiveTypes: ['md'],
   focusStrategies: ['mtime'], // 多选：'mtime'（写）、'open'（读），默认只选写
-  markdownTheme: 'github',
-  codeTheme: 'github',
-  mathInline: true,
-  workspacePollInterval: 5000,
   optimisticUndo: true,
   workspaces: [],
 };

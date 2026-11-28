@@ -23,8 +23,7 @@ export interface AgentBackendStatus {
 
 export interface AgentCommandResolution {
   command: string[];
-  source: "workspace-command" | "backend";
-  backendName: string | null;
+  backendName: string;
 }
 
 const home = () => process.env.HOME || homedir();
@@ -225,13 +224,9 @@ function codeAgentArgsFor(backend: AgentBackend): string[] {
 }
 
 export function resolveAgentCommand(
-  workspaceCommand?: string[] | null,
   requestedBackendName?: string | null,
   backends = discoverAgentBackends()
 ): AgentCommandResolution {
-  if (!requestedBackendName && workspaceCommand && workspaceCommand.length > 0) {
-    return { command: workspaceCommand, source: "workspace-command", backendName: null };
-  }
   const backend = requestedBackendName
     ? backends.find((item) => item.name === requestedBackendName)
     : backends.find((item) => item.default) || backends[0];
@@ -239,11 +234,11 @@ export function resolveAgentCommand(
     throw new Error(`backend ${requestedBackendName} 不存在`);
   }
   if (!backend) {
-    return { command: ["claude", ...DEFAULT_CODE_AGENT_ARGS], source: "backend", backendName: "claude" };
+    return { command: ["claude", ...DEFAULT_CODE_AGENT_ARGS], backendName: "claude" };
   }
   const reason = checkAgentBackendAvailable(backend);
   if (reason) throw new Error(`backend ${backend.name} 不可用：${reason}`);
-  return { command: [ensureShim(backend), ...codeAgentArgsFor(backend)], source: "backend", backendName: backend.name };
+  return { command: [ensureShim(backend), ...codeAgentArgsFor(backend)], backendName: backend.name };
 }
 
 export function listAgentBackendStatuses(): AgentBackendStatus[] {

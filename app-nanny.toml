@@ -2,7 +2,7 @@ name = "md-viewer"
 restart = "on-failure"
 
 [processes.server]
-command = "MDV_WORKSPACE_DAEMON_SOCKET=.cache/mdv-workspace-index.sock bun --watch run src/server.ts"
+command = "HTTP_PROXY=http://127.0.0.1:7897 HTTPS_PROXY=http://127.0.0.1:7897 NO_PROXY=localhost,127.0.0.1,::1 MDV_WORKSPACE_DAEMON_SOCKET=.cache/mdv-workspace-index.sock bun --watch run src/server.ts"
 port = 3000
 otel_service_name = "md-viewer-server"
 

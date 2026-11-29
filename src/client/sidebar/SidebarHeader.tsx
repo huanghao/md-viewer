@@ -6,7 +6,7 @@ import { sidebarHeaderStore, type SidebarTab } from './store';
 export interface SidebarHeaderDeps {
   /** 搜索词变化（输入、清空、双击 Esc） */
   onQueryChange: (query: string) => void;
-  /** Enter / Cmd+Enter 提交：路径添加或全文搜索由调用方决定 */
+  /** Cmd+Enter 或按钮提交：路径添加或全文搜索由调用方决定 */
   onSubmit: (value: string) => void;
   dismissQuickActionConfirm: () => void;
   setSidebarTab: (tab: SidebarTab) => void;
@@ -14,10 +14,9 @@ export interface SidebarHeaderDeps {
 
 const DOUBLE_ESC_MS = 900;
 
-/** 普通 Enter（不含组合键与输入法合成中）：提交搜索或添加路径 */
-export function isPlainEnter(e: { key: string; ctrlKey: boolean; metaKey: boolean; isComposing: boolean; shiftKey?: boolean; altKey?: boolean; keyCode?: number; repeat?: boolean }): boolean {
-  return e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey
-    && !e.shiftKey && !e.altKey && !e.repeat && e.keyCode !== 229;
+export function isSearchSubmitKey(e: Pick<globalThis.KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'isComposing' | 'keyCode'>): boolean {
+  return e.key === 'Enter' && e.metaKey && !e.ctrlKey && !e.altKey
+    && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
 }
 
 /** 900ms 内连按两次 Esc 且搜索词未变：清空搜索 */
@@ -63,19 +62,13 @@ export function SearchBox({ deps }: { deps: SidebarHeaderDeps }) {
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const native = e.nativeEvent;
-    if (native.key === 'Enter' && native.metaKey && !native.ctrlKey && !native.altKey
-      && !native.shiftKey && !native.isComposing && native.keyCode !== 229) {
+    if (isSearchSubmitKey(native)) {
       e.preventDefault();
       submit();
       return;
     }
-    // 自动补全面板已消费 Enter/Tab/Escape，不再触发统一提交逻辑
+    // 路径补全优先处理 Esc。
     if (native.defaultPrevented) return;
-    if (isPlainEnter(native)) {
-      e.preventDefault();
-      submit();
-      return;
-    }
     if (e.key === 'Escape') {
       deps.dismissQuickActionConfirm();
       const now = Date.now();

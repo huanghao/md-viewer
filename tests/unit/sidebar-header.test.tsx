@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SearchBox, ViewTabs, isDoubleEscape, isPlainEnter, type SidebarHeaderDeps } from '../../src/client/sidebar/SidebarHeader';
+import { SearchBox, ViewTabs, isDoubleEscape, isSearchSubmitKey, type SidebarHeaderDeps } from '../../src/client/sidebar/SidebarHeader';
 import { sidebarHeaderStore } from '../../src/client/sidebar/store';
 
 // 注意：happy-dom 下 input 元素的键盘/input 事件派发不到 React 的根监听器（button 的 click 可以），
@@ -39,21 +39,25 @@ function deps(over: Partial<SidebarHeaderDeps> = {}) {
   } satisfies SidebarHeaderDeps;
 }
 
-const key = (k: string, over: Partial<{ ctrlKey: boolean; metaKey: boolean; isComposing: boolean }> = {}) => ({
-  key: k,
+const key = (over: Partial<KeyboardEvent> = {}) => ({
+  key: 'Enter',
   ctrlKey: false,
   metaKey: false,
+  altKey: false,
+  shiftKey: false,
   isComposing: false,
+  keyCode: 0,
   ...over,
 });
 
 describe('搜索框按键判断', () => {
-  it('普通 Enter 才提交；Cmd/Ctrl+Enter 与输入法合成中的 Enter 不走这条路径', () => {
-    expect(isPlainEnter(key('Enter'))).toBe(true);
-    expect(isPlainEnter(key('Enter', { metaKey: true }))).toBe(false);
-    expect(isPlainEnter(key('Enter', { ctrlKey: true }))).toBe(false);
-    expect(isPlainEnter(key('Enter', { isComposing: true }))).toBe(false);
-    expect(isPlainEnter(key('a'))).toBe(false);
+  it('仅 Cmd+Enter 执行搜索或添加，输入法合成期间放行', () => {
+    expect(isSearchSubmitKey(key())).toBe(false);
+    expect(isSearchSubmitKey(key({ metaKey: true }))).toBe(true);
+    expect(isSearchSubmitKey(key({ ctrlKey: true }))).toBe(false);
+    expect(isSearchSubmitKey(key({ metaKey: true, isComposing: true }))).toBe(false);
+    expect(isSearchSubmitKey(key({ metaKey: true, keyCode: 229 }))).toBe(false);
+    expect(isSearchSubmitKey(key({ metaKey: true, key: 'a' }))).toBe(false);
   });
 
   it('900ms 内、同一搜索词的第二次 Esc 才清空', () => {

@@ -127,7 +127,7 @@ export function Messages({ container }: { container: HTMLElement }) {
   // 已经有内容可看时，后台重载不闪「加载中…」，数据到了直接替换；只有首次加载才显示占位
   if (loading && pastRuns.length === 0 && liveShown.length === 0) return <div className="agent-chat-empty">加载中…</div>;
   if (pastRuns.length === 0 && liveShown.length === 0) {
-    return <div className="agent-chat-empty">还没有对话，在下面输入内容开始，或点 /mdv 处理这个文档的批注。</div>;
+    return null;
   }
   return (
     <>

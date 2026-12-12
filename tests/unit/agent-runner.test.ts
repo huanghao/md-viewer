@@ -105,7 +105,7 @@ describe('agent-runner 加载与渲染', () => {
     route('/api/agent/session?', { session: null });
     await onAgentTabActivated('/ws/a.md');
     await flush();
-    expect(q('agentChatMessages').textContent).toContain('还没有对话');
+    expect(q('agentSessionMenuButton').textContent).toBe('未匹配到会话');
     expect(q('agentChatStats').textContent).toBe('');
   });
 
@@ -149,11 +149,13 @@ describe('agent-runner 加载与渲染', () => {
     ] });
     await onAgentTabActivated('/ws/a.md');
     await flush();
+    q('agentSessionMenuButton').click();
+    await flush();
     const items = document.querySelectorAll<HTMLButtonElement>('.agent-session-item');
     expect(items.length).toBe(2);
     expect(items[0].classList.contains('is-current')).toBe(true);
     expect(items[0].disabled).toBe(true);
-    expect(items[0].textContent).toContain('当前：第一问');
+    expect(items[0].textContent).toContain('当前 · 第一问');
     expect(items[1].dataset.sessionId).toBe('s2abcdefgh');
     expect(items[1].textContent).toContain('b.md');
   });
@@ -175,18 +177,18 @@ describe('agent-runner 会话菜单', () => {
 
   it('默认关闭；点按钮开关；点菜单外关闭', async () => {
     await open();
-    expect(menu().classList.contains('hidden')).toBe(true);
+    expect(menu()).toBeNull();
     q('agentSessionMenuButton').click();
     await flush();
-    expect(menu().classList.contains('hidden')).toBe(false);
+    expect(menu()).not.toBeNull();
     document.body.click();
     await flush();
-    expect(menu().classList.contains('hidden')).toBe(true);
+    expect(menu()).toBeNull();
     q('agentSessionMenuButton').click();
     await flush();
     q('agentSessionMenuButton').click();
     await flush();
-    expect(menu().classList.contains('hidden')).toBe(true);
+    expect(menu()).toBeNull();
   });
 
   it('按钮 title 带当前会话标签', async () => {
@@ -204,7 +206,27 @@ describe('agent-runner 会话菜单', () => {
     await flush();
     const link = requests.find((r) => r.url === '/api/agent/session/link')!;
     expect(JSON.parse(String(link.init!.body))).toEqual({ path: '/ws/a.md', sessionId: 's2abcdefgh' });
-    expect(menu().classList.contains('hidden')).toBe(true);
+    expect(menu()).toBeNull();
+  });
+
+  it('备注只写本地，带片段新建提交当前会话 ID', async () => {
+    route('/api/agent/runs/by-session', { runs: [run({
+      transcript: [{ kind: 'user', text: '上一轮', timestamp: 1 }],
+    })] });
+    await open();
+    q('agentSessionMenuButton').click();
+    await flush();
+    const field = menu().querySelector('input')!;
+    field.value = '编辑笔记';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(q('agentSessionMenuButton').textContent).toContain('编辑笔记');
+    const carry = [...menu().querySelectorAll('button')].find((button) => button.textContent === '带最近片段新建')!;
+    carry.click();
+    await flush();
+    const request = requests.find((entry) => entry.url === '/api/agent/session/new')!;
+    expect(JSON.parse(String(request.init?.body))).toEqual({ path: '/ws/a.md', carryFrom: 's1abcdefgh' });
+    localStorage.removeItem('md-viewer:agent-session-names');
   });
 
   it('新建会话：发请求并关闭菜单', async () => {
@@ -215,7 +237,7 @@ describe('agent-runner 会话菜单', () => {
     q('agentNewSessionBtn').click();
     await flush();
     expect(requests.some((r) => r.url === '/api/agent/session/new')).toBe(true);
-    expect(menu().classList.contains('hidden')).toBe(true);
+    expect(menu()).toBeNull();
   });
 });
 
@@ -325,18 +347,16 @@ describe('agent-runner 运行中重连与实时事件', () => {
     expect(details.querySelector('summary')!.textContent).toContain('2 次工具调用');
   });
 
-  it('同工程内换文档或切换 tab 回来：不重载，已流出的消息保留', async () => {
+  it('切到同工程的另一篇文档时独立加载会话', async () => {
     route('/api/agent/session?', { session: runningSession });
     route('/api/agent/runs/by-session', { runs: [] });
     await onAgentTabActivated('/ws/a.md');
     handleAgentProgressEvent({ runId: 'run-1', docPath: '/ws/a.md', event: { type: 'assistant', message: { content: [{ type: 'text', text: '流出的内容' }] } } });
-    const before = requests.length;
-
-    await onAgentTabActivated('/ws/a.md'); // 评论 tab 切回
-    await onAgentTabActivated('/ws/b.md'); // 同工程换文档
-    expect(requests.length).toBe(before);
+    route('/api/agent/session?path=%2Fws%2Fb.md', { session: null });
+    await onAgentTabActivated('/ws/b.md');
     await flush();
-    expect(q('agentChatMessages').textContent).toContain('流出的内容');
+    expect(q('agentChatMessages').textContent).toBe('');
+    expect(q('agentSessionMenuButton').textContent).toBe('未匹配到会话');
   });
 
   it('结束事件：按钮恢复、状态栏清空、重新拉取会话', async () => {

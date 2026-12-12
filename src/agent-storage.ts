@@ -1,3 +1,4 @@
+import { basename, dirname } from "path";
 import { randomUUID } from "crypto";
 import { existsSync } from "fs";
 import { getDb } from "./annotation-db.ts";
@@ -6,6 +7,7 @@ import { normalizeDocPath } from "./annotation-storage.ts";
 export interface AgentSession {
   docPath: string;
   sessionId: string;
+  association?: "auto";
   running: boolean;
   runId: string | null;
   updatedAt: number;
@@ -14,6 +16,7 @@ export interface AgentSession {
 interface AgentSessionRow {
   doc_path: string;
   session_id: string;
+  association: string | null;
   running: number;
   run_id: string | null;
   updated_at: number;
@@ -23,6 +26,7 @@ function rowToSession(row: AgentSessionRow): AgentSession {
   return {
     docPath: row.doc_path,
     sessionId: row.session_id,
+    ...(row.association === "auto" ? { association: "auto" as const } : {}),
     running: row.running === 1,
     runId: row.run_id,
     updatedAt: row.updated_at,
@@ -36,13 +40,13 @@ export function getAgentSession(docPath: string): AgentSession | null {
 }
 
 /** 把文档指向某个 session id：已有记录则更新，没有则插入（running/run_id 重置为空闲）。 */
-function upsertSessionId(path: string, existing: AgentSession | null, sessionId: string): void {
+function upsertSessionId(path: string, existing: AgentSession | null, sessionId: string, association: "auto" | null = null): void {
   if (existing) {
-    getDb().query("UPDATE agent_sessions SET session_id = ?, updated_at = ? WHERE doc_path = ?").run(sessionId, Date.now(), path);
+    getDb().query("UPDATE agent_sessions SET session_id = ?, association = ?, updated_at = ? WHERE doc_path = ?").run(sessionId, association, Date.now(), path);
   } else {
     getDb().query(
-      "INSERT INTO agent_sessions (doc_path, session_id, running, run_id, updated_at) VALUES (?, ?, 0, NULL, ?)"
-    ).run(path, sessionId, Date.now());
+      "INSERT INTO agent_sessions (doc_path, session_id, running, run_id, updated_at, association) VALUES (?, ?, 0, NULL, ?, ?)"
+    ).run(path, sessionId, Date.now(), association);
   }
 }
 
@@ -294,6 +298,81 @@ export function listAgentSessionsForWorkspace(workspacePath: string): AgentSessi
   return summaries;
 }
 
+/** 历史运行也参与候选，文档切换会话后仍可找回旧会话。 */
+export function listRecentDocumentSessions(path: string, workspace: string | null): AgentSessionSummary[] {
+  const scope = workspace ?? dirname(path);
+  const prefix = workspaceDocPrefix(scope);
+  const rows = getDb().query(`
+    SELECT session_id, doc_path, MAX(updated_at) AS updated_at
+    FROM (
+      SELECT session_id, doc_path, updated_at FROM agent_sessions
+      UNION ALL
+      SELECT session_id, doc_path, COALESCE(finished_at, started_at) FROM agent_runs
+    )
+    WHERE doc_path = ? OR substr(doc_path, 1, length(?)) = ?
+    GROUP BY session_id, doc_path
+    ORDER BY updated_at DESC, session_id, doc_path
+  `).all(path, prefix, prefix) as Pick<AgentSessionRow, "session_id" | "doc_path" | "updated_at">[];
+  const sessions = new Map<string, AgentSessionSummary>();
+  for (const row of rows) {
+    const session = sessions.get(row.session_id);
+    if (session) session.docPaths.push(row.doc_path);
+    else sessions.set(row.session_id, {
+      sessionId: row.session_id, docPaths: [row.doc_path], updatedAt: row.updated_at, firstPrompt: null,
+    });
+  }
+  const currentId = getAgentSession(path)?.sessionId;
+  const recent = [...sessions.values()].slice(0, 15);
+  const current = currentId ? sessions.get(currentId) : undefined;
+  if (current && !recent.includes(current)) recent.unshift(current);
+  for (const session of recent) session.firstPrompt = getSessionFirstPrompt(session.sessionId);
+  return recent;
+}
+
+export function resolveDocumentAgentSession(path: string, workspace: string | null): AgentSession | null {
+  path = normalizeDocPath(path);
+  let session = getAgentSession(path);
+  if (!session) {
+    const candidates = listRecentDocumentSessions(path, workspace);
+    const filename = basename(path).toLowerCase();
+    const match = candidates.find((candidate) => candidate.docPaths.includes(path))
+      ?? candidates.find((candidate) => candidate.firstPrompt?.toLowerCase().includes(filename));
+    if (!match) return null;
+    upsertSessionId(path, null, match.sessionId, "auto");
+    session = getAgentSession(path)!;
+  }
+  const runId = getRunningRunIdForSession(session.sessionId);
+  return { ...session, running: !!runId, runId };
+}
+
+export function getAgentSessionContext(sessionId: string): string | null {
+  const row = getDb().query("SELECT context FROM agent_session_context WHERE session_id = ?")
+    .get(sessionId) as { context: string } | null;
+  return row?.context ?? null;
+}
+
+export function createDocumentAgentSession(path: string, sourceId?: string): string | null {
+  const db = getDb();
+  return db.transaction(() => {
+    if (!sourceId) return resetAgentSessionId(path);
+    const rows = db.query(`
+      SELECT * FROM agent_runs WHERE session_id = ? AND status != 'running'
+      ORDER BY started_at DESC, rowid DESC LIMIT 2
+    `).all(sourceId);
+    const messages = rows.reverse().flatMap((row) => rowToRun(row).transcript)
+      .filter((message) => message.kind === "user" || message.kind === "text")
+      .slice(-4)
+      .map((message) => `${message.kind === "user" ? "用户" : "Agent"}：${message.text.slice(-800)}`);
+    if (!messages.length) return null;
+    const sessionId = resetAgentSessionId(path);
+    if (sessionId) {
+      db.query("INSERT INTO agent_session_context (session_id, context) VALUES (?, ?)")
+        .run(sessionId, messages.join("\n\n"));
+    }
+    return sessionId;
+  })();
+}
+
 /**
  * 清掉指向已经不存在的文档的 session 关联（doc_path 对应文件已被删除/移走）。
  * 只删 agent_sessions 这张"指针表"，不动 agent_runs——运行历史是审计日志，别的文档
@@ -406,6 +485,14 @@ function rowToRun(row: any): AgentRun {
 export function sessionHasHistory(sessionId: string): boolean {
   const row = getDb().query("SELECT 1 FROM agent_runs WHERE session_id = ? LIMIT 1").get(sessionId);
   return !!row;
+}
+
+/** CLI 会话由创建它的后端和工作目录持有。 */
+export function getAgentSessionOrigin(sessionId: string): { command: string; docPath: string; workspace: string | null } | null {
+  return getDb().query(`
+    SELECT command, doc_path AS docPath, workspace_path AS workspace
+    FROM agent_runs WHERE session_id = ? ORDER BY started_at ASC, rowid ASC LIMIT 1
+  `).get(sessionId) as { command: string; docPath: string; workspace: string | null } | null;
 }
 
 /** 某个 session 的完整历史（跨文档，按发生顺序），用于连续对话视图。 */

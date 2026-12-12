@@ -39,6 +39,7 @@ export interface AgentRun {
 export interface AgentSession {
   docPath: string;
   sessionId: string;
+  association?: "auto";
   running: boolean;
   runId: string | null;
   updatedAt: number;
@@ -62,21 +63,21 @@ export interface AgentBackendStatus {
 
 export async function startAgentRun(
   path: string,
-  opts?: { backend?: string; provider?: string; model?: string; prompt?: string; thinking?: string }
+  opts?: { backend?: string; provider?: string; model?: string; prompt?: string; thinking?: string; expectedSessionId?: string | null }
 ): Promise<{ runId: string; sessionId: string; resumed: boolean; command: string[]; backend?: string | null }> {
   const response = await fetch('/api/agent/run', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path, backend: opts?.backend, provider: opts?.provider, model: opts?.model, prompt: opts?.prompt, thinking: opts?.thinking }),
+    body: JSON.stringify({ path, backend: opts?.backend, provider: opts?.provider, model: opts?.model, prompt: opts?.prompt, thinking: opts?.thinking, expectedSessionId: opts?.expectedSessionId }),
   });
   return readJsonOrThrow(response);
 }
 
-export async function newAgentSession(path: string): Promise<string> {
+export async function newAgentSession(path: string, carryFrom?: string): Promise<string> {
   const response = await fetch('/api/agent/session/new', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path }),
+    body: JSON.stringify({ path, carryFrom }),
   });
   const data = await readJsonOrThrow(response);
   return data.sessionId;
@@ -94,8 +95,8 @@ export async function fetchAgentSession(path: string): Promise<AgentSession | nu
   return data?.session ?? null;
 }
 
-export async function fetchWorkspaceAgentSessions(workspace: string): Promise<AgentSessionSummary[]> {
-  const response = await fetch(`/api/agent/sessions?workspace=${encodeURIComponent(workspace)}`);
+export async function fetchDocumentAgentSessions(path: string): Promise<AgentSessionSummary[]> {
+  const response = await fetch(`/api/agent/sessions?path=${encodeURIComponent(path)}`);
   const data = await readJsonOrThrow(response);
   return Array.isArray(data?.sessions) ? data.sessions : [];
 }

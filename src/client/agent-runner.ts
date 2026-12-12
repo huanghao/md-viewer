@@ -2,7 +2,7 @@ import { state } from './state';
 import {
   fetchAgentSession,
   fetchRunsBySession,
-  fetchWorkspaceAgentSessions,
+  fetchDocumentAgentSessions,
   linkAgentSession,
   newAgentSession,
 } from './api/agent';
@@ -19,68 +19,46 @@ import { mountAgentViews } from './agent/mount';
 const S = () => agentStore.getState();
 let loadToken = 0;
 
-function guessWorkspaceForPath(path: string): string | null {
-  const candidates = state.config.workspaces
-    .map((w) => w.path)
-    .filter((p): p is string => !!p && (path === p || path.startsWith(p.endsWith('/') ? p : p + '/')));
-  if (candidates.length === 0) return null;
-  return candidates.sort((a, b) => b.length - a.length)[0];
-}
-
-// ==================== 加载 ====================
-
 export async function onAgentTabActivated(path: string | null): Promise<void> {
-  const { docPath: currentDocPath, sessionId: currentSessionId, runId: activeRunId } = S();
-  // 同一个工程内共用一个会话：换文档不需要重载对话，保留已经收到的实时消息，
-  // 否则运行中切换文档会丢掉已流出的内容，只剩一条"重新连接"占位
-  // 评论 tab 切回 Agent tab 时 path 不变，运行中同样不能重载，否则流出的内容会被"重新连接"占位顶掉
-  if (path && currentDocPath && currentSessionId && (path !== currentDocPath || activeRunId)) {
-    const ws = guessWorkspaceForPath(path);
-    if (path === currentDocPath || (ws && ws === guessWorkspaceForPath(currentDocPath))) {
-      agentStore.dispatch({ type: 'docChanged', path });
-      return;
-    }
-  }
+  ++loadToken;
   agentStore.dispatch({ type: 'docChanged', path });
-  if (!path) {
-    agentStore.dispatch({ type: 'cleared' });
-    return;
-  }
-  await reloadConversation(path);
+  if (path) await reloadConversation(path);
 }
 
 async function reloadConversation(path: string): Promise<void> {
   const token = ++loadToken;
   agentStore.dispatch({ type: 'loadStarted' });
 
-  const session = await fetchAgentSession(path).catch(() => null);
-  if (token !== loadToken) return;
-  agentStore.dispatch({ type: 'sessionFetched', session, now: Date.now() });
+  try {
+    const session = await fetchAgentSession(path);
+    if (token !== loadToken) return;
+    agentStore.dispatch({ type: 'sessionFetched', session, now: Date.now() });
 
-  const sessionId = S().sessionId;
-  const runs = sessionId ? await fetchRunsBySession(sessionId).catch(() => []) : [];
-  if (token !== loadToken) return;
-
-  const workspace = guessWorkspaceForPath(path);
-  const sessions = workspace ? await fetchWorkspaceAgentSessions(workspace).catch(() => []) : [];
-  if (token !== loadToken) return;
-
-  agentStore.dispatch({ type: 'loaded', runs, sessions, updatedAt: session?.updatedAt, now: Date.now() });
+    const [runs, sessions] = await Promise.all([
+      session ? fetchRunsBySession(session.sessionId) : [],
+      fetchDocumentAgentSessions(path),
+    ]);
+    if (token !== loadToken) return;
+    agentStore.dispatch({ type: 'loaded', runs, sessions, updatedAt: session?.updatedAt, now: Date.now() });
+  } catch (err: any) {
+    if (token !== loadToken) return;
+    showError(err?.message || '加载会话失败');
+    agentStore.dispatch({ type: 'loaded', runs: [], sessions: [], now: Date.now() });
+  }
 }
 
 // ==================== 会话操作 ====================
 
-async function createNewAgentSession(): Promise<boolean> {
+async function createNewAgentSession(carryFrom?: string): Promise<boolean> {
   const path = S().docPath;
   if (!path) return false;
   try {
-    await newAgentSession(path);
-    showSuccess('已新建会话，本工程的文档之后都会用它');
-    await reloadConversation(path);
+    await newAgentSession(path, carryFrom);
+    showSuccess('已为当前文档新建会话');
+    if (S().docPath === path) await reloadConversation(path);
     return true;
   } catch (err: any) {
     showError(err?.message || '操作失败');
-    await reloadConversation(path);
     return false;
   }
 }
@@ -90,12 +68,11 @@ async function linkAgentSessionById(sessionId: string): Promise<boolean> {
   if (!path || !sessionId) return false;
   try {
     await linkAgentSession(path, sessionId);
-    showSuccess('已切换，本工程的文档之后都会用这个会话');
-    await reloadConversation(path);
+    showSuccess('已切换当前文档的会话');
+    if (S().docPath === path) await reloadConversation(path);
     return true;
   } catch (err: any) {
     showError(err?.message || '操作失败');
-    await reloadConversation(path);
     return false;
   }
 }

@@ -4,6 +4,11 @@ import { join } from "path";
 import { tmpdir } from "os";
 import {
   ensureAgentSessionId,
+  resolveDocumentAgentSession,
+  listRecentDocumentSessions,
+  createDocumentAgentSession,
+  getAgentSessionContext,
+  finishAgentRun,
   getAgentSession,
   getEffectiveAgentSession,
   getWorkspaceSessionId,
@@ -176,5 +181,26 @@ describe("workspace 级默认 session", () => {
   it("刚新建、还没跑过的当前 session 也会出现在列表里", () => {
     const fresh = resetWorkspaceAgentSession(ws)!;
     expect(listAgentSessionsForWorkspace(ws).map((s) => s.sessionId)).toContain(fresh);
+  });
+});
+
+describe("文档级会话关联", () => {
+  it("用历史记录恢复关联，同时保留旧会话并跳过无关文档", () => {
+    const workspace = "/tmp/document-match";
+    const docPath = `${workspace}/topic.md`;
+    insertAgentRun({ id: "historical-topic-run", docPath, sessionId: "old-topic", workspacePath: workspace,
+      command: ["claude", "-p", "改写主题"] });
+    finishAgentRun("historical-topic-run", { status: "success", transcript: [
+      { kind: "user", text: "改写主题", timestamp: 1 },
+      { kind: "tool", text: "内部工具调用", timestamp: 2 },
+      { kind: "text", text: "最新进展", timestamp: 3 },
+    ] });
+    expect(resolveDocumentAgentSession(`${workspace}/unrelated.md`, workspace)).toBeNull();
+    expect(resolveDocumentAgentSession(docPath, workspace)).toMatchObject({ sessionId: "old-topic", association: "auto" });
+    const next = createDocumentAgentSession(docPath, "old-topic")!;
+    expect(next).not.toBe("old-topic");
+    expect(getAgentSessionContext(next)).toBe("用户：改写主题\n\nAgent：最新进展");
+    expect(resolveDocumentAgentSession(docPath, workspace)?.sessionId).toBe(next);
+    expect(listRecentDocumentSessions(docPath, workspace).map((session) => session.sessionId)).toContain("old-topic");
   });
 });

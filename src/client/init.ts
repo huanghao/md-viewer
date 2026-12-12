@@ -26,7 +26,6 @@ import { fetchAnnotationSummaries } from './api/annotations';
 import {
   initAnnotationElements,
   syncAnnotationSidebarLayout,
-  switchAnnotationTab,
   handleSelectionForAnnotation,
 } from './annotation';
 import { updateToc, setupTocOpenBtn, initTocPaneHeight, setupTocResize, mountTocPanel } from './toc-manager';
@@ -165,7 +164,7 @@ import {
     renderMath,
   });
 
-  // annotation tabs 等仍用 document 级事件委托，一次性注册
+  // 工具栏用 document 级事件委托，一次性注册
   // 统一输入提交：像路径则添加文件，否则全文搜索（工具栏与侧边栏搜索框共用）
   const submitUnifiedInput = (raw: string) => {
     const value = raw.trim();
@@ -178,7 +177,6 @@ import {
   };
 
   initToolbarActions(document, {
-    switchAnnotationTab: (tab) => switchAnnotationTab(tab as 'comments'),
     addFile: () => {
       const input = document.getElementById('searchInput') as HTMLInputElement;
       if (input) handleSmartAddInput(input.value).catch((err: any) => showError(`添加失败: ${err?.message || '未知错误'}`));

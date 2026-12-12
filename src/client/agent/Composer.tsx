@@ -7,7 +7,7 @@ import { useAgentState } from './useAgentState';
 import { useEngine } from './useEngine';
 
 const INPUT_DEFAULT_MIN_HEIGHT = 31;
-const INPUT_MAX_RATIO = 0.7; // 手动拖拽和打字自动撑高共用同一个上限，两者不打架
+const INPUT_MAX_RATIO = 0.24; // 手动拖拽和打字自动撑高共用同一个上限，两者不打架
 const INPUT_HEIGHT_KEY = 'md-viewer:agent-chat-input-height';
 
 /** 相对 workspace 根（agent 的 cwd 就是它）；不在任何 workspace 里时 cwd 是文档所在目录，只剩文件名 */
@@ -31,7 +31,7 @@ function Chip({ kind, label, command }: { kind: string; label: string; command?:
 
 export function Composer() {
   const docPath = useAgentState((s) => s.docPath);
-  const running = useAgentState((s) => s.running);
+  const running = useAgentState((s) => s.running || s.loading);
   const engine = useEngine();
   const input = useRef<HTMLTextAreaElement>(null);
   // 输入框内容交给浏览器原生管理（撤销栈、Emacs 键、输入法都依赖它），不做受控组件
@@ -182,7 +182,7 @@ export function Composer() {
           id="agentChatSendBtn"
           title="发送"
           aria-label="发送"
-          disabled={running}
+          disabled={running || !docPath}
           onClick={() => void submit()}
         >
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M1.8 2.2a.6.6 0 01.7-.1l11.5 5.4a.6.6 0 010 1l-11.5 5.4a.6.6 0 01-.85-.7l1.7-4.7a.3.3 0 01.28-.2h5.2a.3.3 0 000-.6h-5.2a.3.3 0 01-.28-.2l-1.7-4.7a.6.6 0 01.15-.6z" /></svg>

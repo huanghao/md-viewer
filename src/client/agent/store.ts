@@ -8,6 +8,7 @@ import type { AgentRun, AgentSession, AgentSessionSummary, AgentTranscriptMsg } 
 export interface AgentState {
   docPath: string | null;
   sessionId: string | null;
+  association?: "auto";
   /** 当前正在跑的 run；SSE 事件只认这个 id */
   runId: string | null;
   /** 本页面收到的实时消息（当前 run） */
@@ -89,7 +90,7 @@ export function messagesFromProgressEvent(evt: any, now: number): AgentTranscrip
 export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
   switch (a.type) {
     case 'docChanged':
-      return { ...s, docPath: a.path };
+      return a.path === s.docPath ? s : { ...initialAgentState, docPath: a.path };
     case 'cleared':
       return { ...s, live: [], pastRuns: [], sessionId: null };
     case 'loadStarted':
@@ -102,7 +103,7 @@ export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
         : runId === s.runId && s.live.length > 0
           ? s.live
           : [{ kind: 'result' as const, text: RECONNECT_PLACEHOLDER, timestamp: a.now }];
-      return { ...s, sessionId: a.session?.sessionId ?? null, runId, live };
+      return { ...s, sessionId: a.session?.sessionId ?? null, association: a.session?.association, runId, live };
     }
     case 'loaded':
       return {

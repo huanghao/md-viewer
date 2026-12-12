@@ -35,7 +35,8 @@ export async function submitRun(input: SubmitInput, beforeSend: () => void): Pro
     showError('请先打开一个文档');
     return false;
   }
-  if (agentStore.getState().runId) return false;
+  const agent = agentStore.getState();
+  if (agent.docPath !== path || agent.running || agent.loading) return false;
 
   const prompt = buildPrompt(input.typed.trim(), buildTrayPromptPrefix(path), input.mdvOn, input.mdvPath);
   if (!prompt) {
@@ -46,9 +47,15 @@ export async function submitRun(input: SubmitInput, beforeSend: () => void): Pro
   clearTray(path);
   agentStore.dispatch({ type: 'sent', text: prompt, now: Date.now() });
 
-  startAgentRun(path, { ...input.engine, prompt }).then(
-    ({ runId, sessionId }) => agentStore.dispatch({ type: 'runStarted', runId, sessionId }),
-    (err: any) => agentStore.dispatch({ type: 'startFailed', text: err?.message || '启动 Agent 失败', now: Date.now() }),
+  startAgentRun(path, { ...input.engine, prompt, expectedSessionId: agent.sessionId }).then(
+    ({ runId, sessionId }) => {
+      if (agentStore.getState().docPath === path) agentStore.dispatch({ type: 'runStarted', runId, sessionId });
+    },
+    (err: any) => {
+      const text = err?.message || '启动 Agent 失败';
+      if (agentStore.getState().docPath === path) agentStore.dispatch({ type: 'startFailed', text, now: Date.now() });
+      else showError(text);
+    },
   );
   return true;
 }

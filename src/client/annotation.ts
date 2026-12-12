@@ -13,7 +13,7 @@ import { enqueueOp } from './utils/undo-queue';
 import { isOpen, isResolved, isUnanchored, type AnnotationStatus } from '../annotation-status';
 import { adjustAnnotationCount, adjustUnanchoredCount } from './state';
 import { loadConfig } from './config';
-import { storageGet, storageSet } from './utils/storage';
+import { storageSet } from './utils/storage';
 import { createResizer } from './utils/resizer';
 import { globalOffsetForPosition, globalOffsetForPositionEnd, positionForGlobalOffset, placeFloating, getReaderText } from './annotation/position';
 import { isResolvedAnn, getVisibleAnnotations as getVisibleAnnotationsUtil } from './annotation/query';
@@ -172,38 +172,10 @@ function updateAnnotationCount(): void {
 
 // ==================== Tab ====================
 
-const ANNOTATION_TAB_KEY = 'md-viewer:annotation-tab';
-// Agent 对话最近一次按哪个文档激活的：评论列表因增删改重绘时，路径没变就不要重载对话（会闪一下）
 let _agentActivatedPath: string | null = null;
-let _currentAnnotationTab: 'comments' | 'agent' =
-  storageGet<string>(ANNOTATION_TAB_KEY, 'comments') === 'agent' ? 'agent' : 'comments';
 
-// 当前渲染的 filePath，供事件委托读取（renderAnnotationList 每次更新）
+// 当前渲染的 filePath，供事件委托读取
 let _listFilePath: string | null = null;
-
-export function switchAnnotationTab(tab: 'comments' | 'agent'): void {
-  _currentAnnotationTab = tab;
-  storageSet(ANNOTATION_TAB_KEY, tab);
-  const commentsList = document.getElementById('annotationList');
-  const commentsActions = document.getElementById('annotationCommentsActions');
-  const agentTab = document.getElementById('annotationAgentTab');
-  const tabs = document.querySelectorAll('.annotation-tab');
-
-  tabs.forEach((btn) => {
-    btn.classList.toggle('is-active', (btn as HTMLElement).dataset.tab === tab);
-  });
-
-  if (commentsList) commentsList.style.display = tab === 'comments' ? '' : 'none';
-  if (commentsActions) commentsActions.classList.toggle('hidden', tab !== 'comments');
-  if (agentTab) agentTab.classList.toggle('hidden', tab !== 'agent');
-  // Close filter menu when switching tabs
-  document.getElementById('annotationFilterMenu')?.classList.add('hidden');
-
-  if (tab === 'agent') {
-    _agentActivatedPath = _listFilePath;
-    void onAgentTabActivated(_listFilePath);
-  }
-}
 
 export function dismissAnnotationPopupByEscape(): boolean {
   const el = getElements();
@@ -229,7 +201,7 @@ export function dismissAnnotationPopupByEscape(): boolean {
 
 // ==================== UI 操作 ====================
 export function showQuickAdd(x: number, y: number, pendingData: Omit<Annotation, 'note' | 'createdAt'>): void {
-  composerStore.setQuickAdd({ mode: 'comment', trayAvailable: _currentAnnotationTab === 'agent' });
+  composerStore.setQuickAdd({ mode: 'comment', trayAvailable: true });
   renderQuickPromptBtns();
   const el = getElements();
   if (!el.quickAddWrap) return;
@@ -748,7 +720,7 @@ function afterAnnotationWrite(filePath: string): void {
 
 export function renderAnnotationList(filePath: string | null): void {
   _listFilePath = filePath;
-  if (_currentAnnotationTab === 'agent' && filePath !== _agentActivatedPath) {
+  if (filePath !== _agentActivatedPath) {
     _agentActivatedPath = filePath;
     void onAgentTabActivated(filePath);
   }
@@ -1343,5 +1315,4 @@ export function initAnnotationElements(): void {
   loadQuickComments();
 
   // 刷新页面后恢复上次停留的 tab（评论/Agent），跟密度/筛选那些偏好一个存法
-  switchAnnotationTab(_currentAnnotationTab);
 }

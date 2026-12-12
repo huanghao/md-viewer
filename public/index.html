@@ -79,8 +79,7 @@
     <!-- 评论侧边栏 -->
     <aside class="annotation-sidebar" id="annotationSidebar">
       <div class="annotation-tabs" id="annotationTabs">
-        <button class="annotation-tab is-active" data-tab="comments" data-action="switch-annotation-tab">评论<span class="annotation-tab-count" id="annotationTabCount"></span></button>
-        <button class="annotation-tab" data-tab="agent" data-action="switch-annotation-tab">Agent</button>
+        <span class="annotation-tab">评论<span class="annotation-tab-count" id="annotationTabCount"></span></span>
         <div class="annotation-tab-actions">
           <div class="annotation-tab-actions-group" id="annotationCommentsActions">
             <button class="annotation-icon-btn" id="annotationResolveAllBtn" title="全部解决" aria-label="全部解决">
@@ -108,7 +107,7 @@
       <div class="annotation-list" id="annotationList">
         <div class="annotation-empty">无评论（选中文本即可添加）</div>
       </div>
-      <div class="annotation-agent-tab hidden" id="annotationAgentTab">
+      <section class="annotation-agent-tab" id="annotationAgentTab" aria-label="Agent">
         <div class="agent-chat-header" id="agentChatHeader"></div>
         <div class="agent-chat-stats" id="agentChatStats"></div>
         <div class="agent-chat-messages" id="agentChatMessages"></div>
@@ -117,7 +116,7 @@
           <div id="agentTrayRoot" style="display:contents"></div>
           <div class="agent-chat-compose" id="agentChatCompose"></div>
         </div>
-      </div>
+      </section>
     </aside>
     <div class="annotation-sidebar-resizer" id="annotationSidebarResizer" title="拖拽调整评论栏宽度"></div>
     <button class="annotation-floating-open-btn" id="annotationFloatingOpenBtn" title="打开评论侧边栏" aria-label="打开评论侧边栏">

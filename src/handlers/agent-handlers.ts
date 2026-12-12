@@ -7,17 +7,18 @@ import { findWorkspaceForPath } from "../workspace-storage.ts";
 import {
   ensureAgentSessionId,
   finishAgentRun,
-  getEffectiveAgentSession,
+  resolveDocumentAgentSession,
+  createDocumentAgentSession,
+  getAgentSessionContext,
+  getAgentSessionOrigin,
+  listRecentDocumentSessions,
   getRunsBySession,
   insertAgentRun,
   listAgentSessionsForWorkspace,
   markAgentIdle,
   setAgentRunPid,
-  resetAgentSessionId,
-  resetWorkspaceAgentSession,
   sessionHasHistory,
   setAgentSessionId,
-  setWorkspaceAgentSession,
   tryMarkAgentRunning,
   type AgentRunUsage,
   type AgentTranscriptMsg,
@@ -75,7 +76,7 @@ export function validateAgentRunOptions(input: unknown): { ok: true; options: Ag
 }
 
 export async function handleStartAgentRun(c: Context) {
-  const body = await c.req.json<{ path?: string; sessionIdOverride?: string; backend?: string; provider?: string; model?: string; prompt?: string; thinking?: string }>().catch(() => ({}) as any);
+  const body = await c.req.json<{ path?: string; sessionIdOverride?: string; expectedSessionId?: string | null; backend?: string; provider?: string; model?: string; prompt?: string; thinking?: string }>().catch(() => ({}) as any);
   const rawPath = body?.path;
   if (!rawPath) return c.json({ error: "缺少 path 参数" }, 400);
 
@@ -87,24 +88,37 @@ export async function handleStartAgentRun(c: Context) {
   if (!optionsResult.ok) return c.json({ error: optionsResult.error }, 400);
   const runOptions = optionsResult.options;
 
-  const existingSession = getEffectiveAgentSession(docPath, findWorkspaceForPath(docPath));
+  const existingSession = resolveDocumentAgentSession(docPath, findWorkspaceForPath(docPath));
+  if (body.expectedSessionId !== undefined && body.expectedSessionId !== (existingSession?.sessionId ?? null)) {
+    return c.json({ error: "文档关联的会话已变化，请刷新后重试" }, 409);
+  }
   if (existingSession?.running) {
     return c.json({ error: "该文档已有 Agent 运行中" }, 409);
   }
 
   const workspacePath = findWorkspaceForPath(docPath);
-  const sessionId = ensureAgentSessionId(docPath, body?.sessionIdOverride, workspacePath);
+  const sessionId = ensureAgentSessionId(docPath, existingSession?.sessionId ?? body?.sessionIdOverride);
   const isResume = sessionHasHistory(sessionId);
-  const cwd = workspacePath || dirname(docPath);
+  const origin = getAgentSessionOrigin(sessionId);
+  const cwd = origin ? (origin.workspace ?? dirname(origin.docPath)) : (workspacePath ?? dirname(docPath));
+  const previousArgv: string[] = origin ? JSON.parse(origin.command) : [];
+  const sameBackend = (command: string[]) => !origin
+    || JSON.stringify(previousArgv.slice(0, previousArgv.indexOf("-p"))) === JSON.stringify(command);
+  const backendMismatch = () => c.json({
+    error: `该会话使用 ${previousArgv.slice(0, previousArgv.indexOf("-p")).join(" ")}，请切换对应后端或新建会话`,
+  }, 409);
+  const context = isResume ? null : getAgentSessionContext(sessionId);
+  const sentPrompt = buildSentPrompt(customPrompt, docPath)
+    + (context ? `\n\n[上一会话摘录]\n${context}\n[/上一会话摘录]` : "");
 
   // pi（earendil-works/pi）是并排试用的另一条 Agent 运行时路径，不走 agent-backends.yaml
   // 那套 claude 系 CLI 的 argv/解析逻辑（形状完全不同，见 pi-agent.ts 头部注释），
   // 复用同一套 session/run 存储 + SSE 广播，只是 spawn 和解析这两步单独实现。
   if (body?.backend === "pi") {
     const displayPrompt = customPrompt;
-    const sentPrompt = buildSentPrompt(customPrompt, docPath);
     const argv = buildPiArgv({ prompt: sentPrompt, sessionId, provider: runOptions.provider || "kimi-coding", model: runOptions.model, thinking: runOptions.thinking });
 
+    if (!sameBackend(argv.slice(0, 1))) return backendMismatch();
     const runId = randomUUID();
     if (!tryMarkAgentRunning(docPath, runId)) {
       return c.json({ error: "该文档已有 Agent 运行中" }, 409);
@@ -137,11 +151,12 @@ export async function handleStartAgentRun(c: Context) {
     return c.json({ error: error?.message || "Agent backend 不可用" }, 503);
   }
 
+  if (!sameBackend(agentCommand)) return backendMismatch();
+
   // displayPrompt：透传给前端/落库展示的原始内容；sentPrompt：实际发给 CLI 的内容——
   // 自定义消息里通常不会带文件路径（比如"这个文件写的是什么"），必须每轮都显式带上文档路径，
   // 否则 agent 会把"这个文件"理解成系统提示里注入的其它文件（比如 CLAUDE.md）。
   const displayPrompt = customPrompt;
-  const sentPrompt = buildSentPrompt(customPrompt, docPath);
   const argv = [
     ...agentCommand,
     "-p", sentPrompt,
@@ -368,10 +383,15 @@ export function handleGetAgentSession(c: Context) {
   const path = c.req.query("path");
   if (!path) return c.json({ error: "缺少 path 参数" }, 400);
   const docPath = resolve(path);
-  return c.json({ session: getEffectiveAgentSession(docPath, findWorkspaceForPath(docPath)) });
+  return c.json({ session: resolveDocumentAgentSession(docPath, findWorkspaceForPath(docPath)) });
 }
 
 export function handleListWorkspaceAgentSessions(c: Context) {
+  const path = c.req.query("path");
+  if (path) {
+    const docPath = resolve(path);
+    return c.json({ sessions: listRecentDocumentSessions(docPath, findWorkspaceForPath(docPath)) });
+  }
   const workspace = c.req.query("workspace");
   if (!workspace) return c.json({ error: "缺少 workspace 参数" }, 400);
   return c.json({ sessions: listAgentSessionsForWorkspace(resolve(workspace)) });
@@ -381,21 +401,25 @@ export async function handleLinkAgentSession(c: Context) {
   const body = await c.req.json<{ path?: string; sessionId?: string }>().catch(() => ({}) as any);
   if (!body?.path || !body?.sessionId) return c.json({ error: "缺少 path / sessionId 参数" }, 400);
   const docPath = resolve(body.path);
-  const workspacePath = findWorkspaceForPath(docPath);
-  const ok = workspacePath
-    ? setWorkspaceAgentSession(workspacePath, body.sessionId)
-    : setAgentSessionId(docPath, body.sessionId);
+  const candidates = listRecentDocumentSessions(docPath, findWorkspaceForPath(docPath));
+  if (!candidates.some((session) => session.sessionId === body.sessionId)) {
+    return c.json({ error: "该会话已不在近期列表中" }, 404);
+  }
+  const ok = setAgentSessionId(docPath, body.sessionId);
   if (!ok) return c.json({ error: "有 Agent 运行中，无法切换会话" }, 409);
   return c.json({ ok: true });
 }
 
 export async function handleNewAgentSession(c: Context) {
-  const body = await c.req.json<{ path?: string }>().catch(() => ({}) as any);
+  const body = await c.req.json<{ path?: string; carryFrom?: string }>().catch(() => ({}) as any);
   if (!body?.path) return c.json({ error: "缺少 path 参数" }, 400);
   const docPath = resolve(body.path);
-  const workspacePath = findWorkspaceForPath(docPath);
-  const sessionId = workspacePath ? resetWorkspaceAgentSession(workspacePath) : resetAgentSessionId(docPath);
-  if (!sessionId) return c.json({ error: "有 Agent 运行中，无法新建会话" }, 409);
+  const current = resolveDocumentAgentSession(docPath, findWorkspaceForPath(docPath));
+  if (body.carryFrom && body.carryFrom !== current?.sessionId) {
+    return c.json({ error: "当前会话已变化，请刷新后重试" }, 409);
+  }
+  const sessionId = createDocumentAgentSession(docPath, body.carryFrom);
+  if (!sessionId) return c.json({ error: "会话正在运行，或没有可携带的对话片段" }, 409);
   return c.json({ ok: true, sessionId });
 }
 

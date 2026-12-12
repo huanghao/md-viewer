@@ -74,7 +74,13 @@ export function getDb(): Database {
       session_id TEXT NOT NULL,
       running    INTEGER NOT NULL DEFAULT 0,
       run_id     TEXT,
+      association TEXT,
       updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS agent_session_context (
+      session_id TEXT PRIMARY KEY,
+      context TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS agent_workspace_sessions (
@@ -103,6 +109,7 @@ export function getDb(): Database {
       error                  TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_agent_runs_workspace ON agent_runs(workspace_path, started_at);
+    CREATE INDEX IF NOT EXISTS idx_agent_runs_session ON agent_runs(session_id, started_at);
     CREATE INDEX IF NOT EXISTS idx_agent_runs_doc_path ON agent_runs(doc_path, started_at);
   `);
 
@@ -130,6 +137,11 @@ export function getDb(): Database {
     if (!cols.some((col) => col.name === "pid")) {
       db.exec(`ALTER TABLE agent_runs ADD COLUMN pid INTEGER`);
     }
+  }
+
+  const sessionColumns = db.query("PRAGMA table_info(agent_sessions)").all() as Array<{ name: string }>;
+  if (!sessionColumns.some((column) => column.name === "association")) {
+    db.exec("ALTER TABLE agent_sessions ADD COLUMN association TEXT");
   }
 
   seedQuickComments(db);

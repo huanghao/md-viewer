@@ -4354,3 +4354,11 @@
       cursor: pointer;
     }
     .agent-session-edit:hover { color: var(--color-text-primary); }
+
+    .html-native-open {
+      flex-shrink: 0;
+      gap: 4px;
+      font-size: var(--text-xs);
+      text-decoration: none;
+      white-space: nowrap;
+    }

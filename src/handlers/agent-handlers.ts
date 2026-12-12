@@ -1,4 +1,5 @@
 import { dirname, resolve } from "path";
+import { homedir } from "os";
 import { randomUUID } from "crypto";
 import type { Context } from "hono";
 import { broadcastEvent } from "../sse.ts";
@@ -127,7 +128,8 @@ export async function handleStartAgentRun(c: Context) {
     const binary = Bun.which("codex");
     if (!binary) return c.json({ error: "找不到 Codex CLI 可执行文件" }, 503);
     backendName = "codex";
-    argv = [binary, "exec", "resume", "--json", "--skip-git-repo-check", "--", sessionId, sentPrompt];
+    argv = [binary, "exec", "resume", "--json", "--skip-git-repo-check",
+      ...(runOptions.model ? ["--model", runOptions.model] : []), "--", sessionId, sentPrompt];
   } else if (body.backend === "pi") {
     argv = buildPiArgv({ prompt: sentPrompt, sessionId, provider: runOptions.provider || local?.provider || "kimi-coding", model: runOptions.model, thinking: runOptions.thinking });
     if (!local && !sameBackend(argv.slice(0, 1))) return backendMismatch();
@@ -192,6 +194,27 @@ export function handleListAgentBackends(c: Context) {
     unavailableReason: Bun.which("pi") ? null : "本机未安装 pi CLI",
   });
   return c.json({ backends });
+}
+
+export async function handleListCodexModels(c: Context) {
+  const catalog = resolve(homedir(), "workspace/ai-usage-menubar/Scripts/ai-usage");
+  try {
+    const proc = Bun.spawn([catalog, "--models", "--json"], {
+      stdin: "ignore", stdout: "pipe", stderr: "pipe", signal: AbortSignal.timeout(5000),
+    });
+    const [output, error, exit] = await Promise.all([
+      new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited,
+    ]);
+    if (exit !== 0) throw new Error(error.trim() || `退出码 ${exit}`);
+    const models = JSON.parse(output)?.codex?.models;
+    if (!Array.isArray(models) || !models.length || models.some((model) =>
+      typeof model?.id !== "string" || !AGENT_OPTION_PATTERN.test(model.id) || typeof model?.label !== "string")) {
+      throw new Error("本机模型目录为空或格式无效");
+    }
+    return c.json({ models: models.map(({ id, label }) => ({ id, label })) });
+  } catch (error) {
+    return c.json({ error: `无法读取 Codex 模型目录：${error instanceof Error ? error.message : String(error)}` }, 503);
+  }
 }
 
 export function handleListPiModels(c: Context) {

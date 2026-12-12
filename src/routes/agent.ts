@@ -5,6 +5,7 @@ import {
   handleLinkAgentSession,
   handleListAgentBackends,
   handleListPiModels,
+  handleListCodexModels,
   handleListPiProviders,
   handleListWorkspaceAgentSessions,
   handleNewAgentSession,
@@ -14,6 +15,7 @@ import {
 export function registerAgentRoutes(app: Hono): void {
   app.post("/api/agent/run", handleStartAgentRun);
   app.get("/api/agent/backends", handleListAgentBackends);
+  app.get("/api/agent/codex-models", handleListCodexModels);
   app.get("/api/agent/pi-models", handleListPiModels);
   app.get("/api/agent/pi-providers", handleListPiProviders);
   app.get("/api/agent/runs/by-session", handleGetRunsBySession);

@@ -1,11 +1,13 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { state as appState } from '../state';
 import { storageGetNumber, storageSet } from '../utils/storage';
+import { showError } from '../ui/toast';
 import { isSubmitKey } from '../utils/input-keys';
 import { submitRun } from './actions';
 import { useAgentState } from './useAgentState';
 import { AGENT_ENGINES } from './engines';
 import { useEngine } from './useEngine';
+import { fetchCodexModels } from '../api/agent';
 
 const INPUT_DEFAULT_MIN_HEIGHT = 31;
 const INPUT_MAX_RATIO = 0.24; // 手动拖拽和打字自动撑高共用同一个上限，两者不打架
@@ -40,6 +42,22 @@ export function Composer() {
   const nativeEngine = localBackend === 'codex' ? { backend: 'codex', label: 'Codex CLI' }
     : localBackend === 'pi' && localProvider && !sessionEngine ? { backend: 'pi', provider: localProvider, label: localProvider } : null;
   const engine = useEngine(sessionEngine?.id);
+  const sessionId = useAgentState((s) => s.sessionId);
+  const [codexModels, setCodexModels] = useState<Awaited<ReturnType<typeof fetchCodexModels>>>([]);
+  const [catalogError, setCatalogError] = useState('');
+  const [modelOverride, setModelOverride] = useState<{ sessionId: string | null; model: string }>();
+  const codexModel = modelOverride?.sessionId === sessionId ? modelOverride?.model ?? '' : '';
+
+  useEffect(() => {
+    if (localBackend !== 'codex') return;
+    let active = true;
+    setCatalogError('');
+    void fetchCodexModels().then(
+      (models) => { if (active) setCodexModels(models); },
+      (error: Error) => { if (active) { setCodexModels([]); setCatalogError(error.message); } },
+    );
+    return () => { active = false; };
+  }, [localBackend, sessionId]);
   const input = useRef<HTMLTextAreaElement>(null);
   // 输入框内容交给浏览器原生管理（撤销栈、Emacs 键、输入法都依赖它），不做受控组件
   const minHeight = useRef(INPUT_DEFAULT_MIN_HEIGHT);
@@ -70,13 +88,17 @@ export function Composer() {
 
   const submit = async () => {
     const el = input.current;
+    if (localBackend === 'codex' && codexModel && !codexModels.some((model) => model.id === codexModel)) {
+      showError(`${codexModel} 不在当前 Codex 模型目录中，请重新选择模型`);
+      return;
+    }
     await submitRun(
       {
         path: appState.currentFile,
         typed: el?.value ?? '',
         mdvOn,
         mdvPath: mdvOn && mdvPathOn && appState.currentFile ? docRelPath(appState.currentFile) : null,
-        engine: nativeEngine ?? engine.runParams(),
+        engine: nativeEngine ? { ...nativeEngine, model: localBackend === 'codex' ? codexModel || undefined : undefined } : engine.runParams(),
       },
       () => {
         setMdvOn(false);
@@ -168,7 +190,20 @@ export function Composer() {
           title="插入 /mdv 命令，并带上当前文档"
           onClick={() => { setMdvOn(true); setMdvPathOn(true); input.current?.focus(); }}
         >/mdv</button>
-        {nativeEngine ? <span className="agent-session-meta">{nativeEngine.label} · 会话模型</span> : <div className="agent-model-controls">
+        {localBackend === 'codex' ? (
+          <div className="agent-model-controls">
+            <span className="agent-session-meta">Codex CLI</span>
+            <select className="agent-chat-select agent-model-select" id="agentModelInput" aria-label="Codex 模型"
+              value={codexModel} disabled={!codexModels.length}
+              title={catalogError || '本轮使用的模型'}
+              onChange={(event) => setModelOverride({ sessionId, model: event.target.value })}>
+              <option value="">会话默认</option>
+              {codexModel && !codexModels.some((model) => model.id === codexModel) &&
+                <option value={codexModel} disabled>{codexModel}（不可用）</option>}
+              {codexModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
+            </select>
+          </div>
+        ) : nativeEngine ? <span className="agent-session-meta">{nativeEngine.label} · 会话模型</span> : <div className="agent-model-controls">
           <select className="agent-chat-select agent-engine-select" id="agentEngineSelect" title="Engine" value={engine.engineId} disabled={!!sessionEngine} onChange={(e) => engine.setEngine(e.target.value)}>
             {engine.engines.map((e) => (
               <option key={e.id} value={e.id} disabled={!e.available}>{e.label}{e.available ? '' : '（不可用）'}</option>
@@ -195,6 +230,7 @@ export function Composer() {
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M1.8 2.2a.6.6 0 01.7-.1l11.5 5.4a.6.6 0 010 1l-11.5 5.4a.6.6 0 01-.85-.7l1.7-4.7a.3.3 0 01.28-.2h5.2a.3.3 0 000-.6h-5.2a.3.3 0 01-.28-.2l-1.7-4.7a.6.6 0 01.15-.6z" /></svg>
         </button>
       </div>
+      {localBackend === 'codex' && catalogError && <span className="agent-session-meta" role="status">{catalogError}</span>}
     </>
   );
 }

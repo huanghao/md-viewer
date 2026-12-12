@@ -483,6 +483,28 @@ describe('agent-runner 发送', () => {
     expect(body.model).toBeUndefined();
   });
 
+  it('原生 Codex 会话可为同一会话指定模型', async () => {
+    route('/api/agent/session?', { session: {
+      docPath: '/ws/a.md', sessionId: 's1', association: 'auto', localBackend: 'codex',
+      running: false, runId: null, updatedAt: 1,
+    } });
+    route('/api/agent/codex-models', { models: [{ id: 'local-model', label: '本机模型' }] });
+    await onAgentTabActivated('/ws/a.md');
+    await flush();
+    const select = q('agentModelInput') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe('');
+    select.value = 'local-model';
+    select.dispatchEvent(new (window as any).Event('change', { bubbles: true }));
+    await flush();
+    (q('agentChatInput') as HTMLTextAreaElement).value = '继续';
+    q('agentChatSendBtn').click();
+    const request = requests.find((item) => item.url === '/api/agent/run')!;
+    expect(JSON.parse(String(request.init?.body))).toMatchObject({
+      backend: 'codex', model: 'local-model', expectedSessionId: 's1',
+    });
+  });
+
   it('选了非默认模型：请求带 model', async () => {
     await ready();
     const sel = q('agentModelInput') as HTMLSelectElement;

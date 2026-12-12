@@ -139,3 +139,9 @@ export async function fetchPiProviders(): Promise<string[]> {
   const data = await readJsonOrThrow(response);
   return Array.isArray(data?.providers) ? data.providers : [];
 }
+
+
+export async function fetchCodexModels(): Promise<Array<{ id: string; label: string }>> {
+  const data = await readJsonOrThrow(await fetch('/api/agent/codex-models'));
+  return data.models;
+}

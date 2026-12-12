@@ -19,6 +19,7 @@ import { agentStore } from '../../src/client/agent/store';
 
 const PANEL_HTML = `
   <div class="annotation-sidebar">
+    <div id="annotationLayoutControls"></div>
     <div id="annotationList"></div>
     <div id="annotationAgentSplit"></div>
     <div id="annotationAgentTab">
@@ -163,6 +164,27 @@ describe('agent-runner 加载与渲染', () => {
     expect(items[1].dataset.sessionId).toBe('s2abcdefgh');
     expect(items[1].textContent).toContain('b.md');
   });
+});
+
+it('在上下和双标签之间切换，保留 Agent 草稿并记住首选布局', async () => {
+  await flush();
+  const sidebar = document.querySelector<HTMLElement>('.annotation-sidebar')!;
+  const input = q('agentChatInput') as HTMLTextAreaElement;
+  input.value = '未发送的草稿';
+  const toggle = sidebar.querySelector<HTMLButtonElement>('.annotation-layout-toggle')!;
+  toggle.click();
+  await flush();
+  expect(sidebar.dataset.panelLayout).toBe('tabs');
+  sidebar.querySelector<HTMLButtonElement>('[aria-controls="annotationAgentTab"]')!.click();
+  await flush();
+  expect(sidebar.dataset.panelTab).toBe('agent');
+  expect(localStorage.getItem('md-viewer:annotation-layout')).toBe('"tabs"');
+  toggle.click();
+  await flush();
+  expect(sidebar.dataset.panelLayout).toBe('stacked');
+  expect(input.value).toBe('未发送的草稿');
+  localStorage.removeItem('md-viewer:annotation-layout');
+  localStorage.removeItem('md-viewer:annotation-tab');
 });
 
 it('分割线支持键盘调整并记住高度', async () => {

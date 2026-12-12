@@ -1,3 +1,4 @@
+import { panelLayoutStore } from './agent/panel-layout-store';
 /**
  * 圈点评论功能模块
  */
@@ -166,8 +167,7 @@ function updateControlState(): void {
 
 function updateAnnotationCount(): void {
   const count = getVisibleAnnotationsUtil(state.annotations, state.filter, state.includeUnanchored).length;
-  const tabCount = document.getElementById('annotationTabCount');
-  if (tabCount) tabCount.textContent = count > 0 ? `(${count})` : '';
+  panelLayoutStore.setCount(count);
 }
 
 // ==================== Tab ====================

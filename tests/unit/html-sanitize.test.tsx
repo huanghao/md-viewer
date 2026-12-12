@@ -42,6 +42,20 @@ describe('sanitizeHtml', () => {
     expect(out).toContain('src="https://example.com/a.png"');
   });
 
+  it('外链在新标签页打开，站内链接与锚点保留默认行为', () => {
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = sanitizeHtml(
+      '<a href="https://example.com/page" rel="nofollow opener">外部</a>' +
+      '<a href="//example.com/page">协议相对</a>' +
+      '<a href="http://localhost/read">站内绝对路径</a>' +
+      '<a href="../notes.md">本地文件</a><a href="#section">锚点</a><a href="mailto:user@example.com">邮件</a>',
+    );
+    const links = [...wrapper.querySelectorAll('a')];
+    expect(links.map((link) => link.getAttribute('target'))).toEqual(['_blank', '_blank', null, null, null, null]);
+    expect(links[0].getAttribute('rel')).toBe('nofollow noopener noreferrer');
+    expect(links[1].getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
   it('相对链接（含百分号编码的 md 文件名与锚点）保留', () => {
     const out = sanitizeHtml(
       '<a href="rg%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97.md">g</a>' +

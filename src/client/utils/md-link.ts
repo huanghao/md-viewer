@@ -25,7 +25,7 @@ function decodeLinkPath(path: string): string {
 
 export function resolveMarkdownLinkPath(href: string, currentFile: string | null): string | null {
   if (!href || !currentFile) return null;
-  if (href.startsWith('http://') || href.startsWith('https://') || href.startsWith('#')) return null;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href.trimStart())) return null;
   const pathOnly = decodeLinkPath(href.split('?')[0].split('#')[0]);
   const lower = pathOnly.toLowerCase();
   if (!lower.endsWith('.md') && !lower.endsWith('.markdown')) return null;

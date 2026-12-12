@@ -1,3 +1,4 @@
+import { configureExternalLink } from './utils/external-link';
 import { resolveMarkdownLinkPath } from './utils/md-link';
 
 export interface ContentLinkDeps {
@@ -6,7 +7,14 @@ export interface ContentLinkDeps {
 }
 
 export function setupContentLinks(deps: ContentLinkDeps): void {
-  document.getElementById('content')?.addEventListener('click', (e) => {
+  const content = document.getElementById('content');
+  content?.addEventListener('click', (e) => {
+    // Shadow DOM 中的、包括脚本动态生成的链接也由浏览器按 target 正常打开。
+    const link = e.composedPath().find((node): node is HTMLAnchorElement =>
+      node instanceof HTMLAnchorElement && node.hasAttribute('href'));
+    if (link) configureExternalLink(link);
+  }, true);
+  content?.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
     if (!target) return;
     const href = target.getAttribute('href') || '';

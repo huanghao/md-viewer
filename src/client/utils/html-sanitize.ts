@@ -6,6 +6,8 @@
  * 不引入第三方依赖。
  */
 
+import { configureExternalLink } from './external-link';
+
 // 整段丢弃（包括子节点）
 const DROP_TAGS = new Set([
   'script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet',
@@ -111,6 +113,7 @@ function cleanChildren(parent: Node): void {
       continue;
     }
     cleanAttributes(el, tag);
+    if (tag === 'a') configureExternalLink(el);
     cleanChildren(el);
   }
 }

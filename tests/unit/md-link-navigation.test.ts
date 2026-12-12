@@ -26,6 +26,8 @@ describe('resolveMarkdownLinkPath', () => {
 
   it('returns null for http links', () => {
     expect(resolveMarkdownLinkPath('https://example.com/page.md', currentFile)).toBeNull();
+    expect(resolveMarkdownLinkPath('//example.com/page.md', currentFile)).toBeNull();
+    expect(resolveMarkdownLinkPath('HTTPS://example.com/page.md', currentFile)).toBeNull();
   });
 
   it('returns null for anchor-only links', () => {

@@ -23,6 +23,7 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
   const [names, setNames] = useState(() => storageGet<Record<string, string>>('md-viewer:agent-session-names', {}));
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const editor = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
 
   // 点菜单外任意位置关闭
@@ -31,16 +32,24 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
     const onDoc = (e: MouseEvent) => {
       if (!wrap.current?.contains(e.target as Node)) { setOpen(false); setEditing(null); }
     };
-    document.addEventListener('click', onDoc);
-    return () => document.removeEventListener('click', onDoc);
+    document.addEventListener('click', onDoc, true);
+    return () => document.removeEventListener('click', onDoc, true);
   }, [open]);
 
   const current = sessions.find((s) => s.sessionId === currentId);
   const label = (session: (typeof sessions)[number]) => formatSessionLabel(session, names[session.sessionId]?.trim());
   const title = loading ? '加载会话…' : currentId
-    ? `${association === 'auto' ? '自动关联' : '当前会话'} · ${current ? label(current) : `${path?.split('/').pop() ?? '文档'} (${currentId.slice(0, 8)})`}`
+    ? `${association === 'auto' ? '自动关联' : '当前会话'} · ${current ? label(current) : path?.split('/').pop() ?? '文档'} (${currentId.slice(0, 8)})`
     : '未匹配到会话';
   const disabled = loading || running || busy || !path;
+
+  const saveName = (sessionId: string) => {
+    if (!editor.current) return;
+    const next = { ...names, [sessionId]: editor.current.value.trim() };
+    setNames(next);
+    storageSet('md-viewer:agent-session-names', next);
+    setEditing(null);
+  };
 
   const run = async (action: () => Promise<boolean>) => {
     setBusy(true);
@@ -76,44 +85,42 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
             {sessions.map((session) => (
               <div className="agent-session-entry" key={session.sessionId}>
                 {editing === session.sessionId ? (
-                  <input autoFocus aria-label="会话名称" maxLength={80}
+                  <input ref={editor} autoFocus aria-label="会话名称" maxLength={80}
                     defaultValue={names[session.sessionId] ?? ''}
                     title="⌘ Enter 保存，Esc 取消"
-                    onBlur={() => setEditing(null)}
                     onKeyDown={(event) => {
                       if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                       if (event.key === 'Escape') {
                         event.stopPropagation();
                         setEditing(null);
                       }
-                      if (event.key !== 'Enter' || !event.metaKey) return;
-                      event.preventDefault();
-                      const next = { ...names, [session.sessionId]: event.currentTarget.value.trim() };
-                      setNames(next);
-                      storageSet('md-viewer:agent-session-names', next);
-                      setEditing(null);
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        if (event.metaKey) saveName(session.sessionId);
+                      }
                     }} />
                 ) : (
-                  <>
-                    <button type="button" className={`agent-session-item${session.sessionId === currentId ? ' is-current' : ''}`}
-                      data-session-id={session.sessionId}
-                      title={`${label(session)} · ${session.sessionId}`}
-                      disabled={disabled || session.sessionId === currentId}
-                      onClick={() => void run(() => onLinkSession(session.sessionId))}>
-                      <span className="agent-session-title">{session.sessionId === currentId ? '当前 · ' : ''}{label(session)}</span>
-                      <span className="agent-session-meta">
-                        {session.localBackend ? `${session.localBackend === 'codex' ? 'Codex CLI' : session.localBackend} · ` : ''}
-                        {new Date(session.updatedAt).toLocaleString()}
-                      </span>
-                    </button>
-                    <button type="button" className="agent-session-edit" title="编辑会话名称" aria-label="编辑会话名称"
-                      onClick={() => setEditing(session.sessionId)}>
-                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true">
-                        <path d="m3 10 7.5-7.5 3 3L6 13H3v-3Zm6-6 3 3" />
-                      </svg>
-                    </button>
-                  </>
+                  <button type="button" className={`agent-session-item${session.sessionId === currentId ? ' is-current' : ''}`}
+                    data-session-id={session.sessionId}
+                    title={label(session)}
+                    disabled={disabled || session.sessionId === currentId}
+                    onClick={() => void run(() => onLinkSession(session.sessionId))}>
+                    <span className="agent-session-title">{session.sessionId === currentId ? '当前 · ' : ''}{label(session)}</span>
+                    <span className="agent-session-meta">
+                      {session.localBackend ? `${session.localBackend === 'codex' ? 'Codex CLI' : session.localBackend} · ` : ''}
+                      {new Date(session.updatedAt).toLocaleString()}
+                    </span>
+                  </button>
                 )}
+                <code className="agent-session-id" title={session.sessionId}>{session.sessionId.slice(0, 8)}</code>
+                <button type="button" className="agent-session-edit"
+                  aria-label={editing === session.sessionId ? '保存会话名称' : '编辑会话名称'}
+                  title={editing === session.sessionId ? '保存会话名称' : '编辑会话名称'}
+                  onClick={() => editing === session.sessionId ? saveName(session.sessionId) : setEditing(session.sessionId)}>
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true">
+                    <path d={editing === session.sessionId ? 'm3 8 3 3 7-7' : 'm3 10 7.5-7.5 3 3L6 13H3v-3Zm6-6 3 3'} />
+                  </svg>
+                </button>
               </div>
             ))}
           </div>

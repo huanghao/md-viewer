@@ -4318,8 +4318,9 @@
     .agent-chat-input { max-height: 24vh; }
     .agent-session-control { flex: 1; min-width: 0; }
     .agent-session-actions { display: flex; gap: 6px; margin-bottom: 4px; }
-    .agent-session-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
-    .agent-session-entry input { grid-column: 1 / -1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); padding: 3px; }
+    .agent-session-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
+    .agent-session-entry input { min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); padding: 3px; }
+    .agent-session-id { font-size: var(--text-xs); color: var(--color-text-muted); }
     .agent-session-meta { font-size: var(--text-xs); color: var(--color-text-muted); }
     .agent-session-actions button {
       border: 1px solid var(--color-border-subtle);

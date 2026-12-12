@@ -232,11 +232,12 @@ describe('agent-runner 会话菜单', () => {
     q('agentSessionMenuButton').click();
     await flush();
     expect(menu().querySelector('input')).toBeNull();
+    expect([...menu().querySelectorAll('.agent-session-id')].map((node) => node.textContent)).toEqual(['s1abcdef', 's2abcdef']);
     menu().querySelector<HTMLButtonElement>('.agent-session-edit')!.click();
     await flush();
     const field = menu().querySelector('input')!;
     field.value = '编辑笔记';
-    field.dispatchEvent(new (window as any).KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }));
+    menu().querySelector<HTMLButtonElement>('[aria-label="保存会话名称"]')!.click();
     await flush();
     expect(q('agentSessionMenuButton').textContent).toContain('编辑笔记');
     const carry = [...menu().querySelectorAll('button')].find((button) => button.textContent === '带最近片段新建')!;

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { storageGet, storageSet } from '../utils/storage';
 import { formatSessionLabel } from './format';
+import { sessionStats } from './session-stats';
 import { useAgentState } from './useAgentState';
 
 export interface SessionBarActions {
@@ -17,12 +18,14 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
   const loading = useAgentState((s) => s.loading);
   const running = useAgentState((s) => s.running);
   const path = useAgentState((s) => s.docPath);
-  const canCarry = useAgentState((s) => s.pastRuns.some((run) =>
-    run.transcript.some((message) => message.kind === 'user' || message.kind === 'text')));
+  const runs = useAgentState((s) => s.pastRuns);
+  const canCarry = runs.some((run) =>
+    run.transcript.some((message) => message.kind === 'user' || message.kind === 'text'));
   const [busy, setBusy] = useState(false);
   const [names, setNames] = useState(() => storageGet<Record<string, string>>('md-viewer:agent-session-names', {}));
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
   const editor = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
 
@@ -36,10 +39,32 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
     return () => document.removeEventListener('click', onDoc, true);
   }, [open]);
 
+  useLayoutEffect(() => {
+    const header = wrap.current?.closest('.agent-chat-header');
+    const sidebar = header?.closest('.annotation-sidebar');
+    const popover = menu.current;
+    if (!open || !header || !sidebar || !popover) return;
+    const place = () => {
+      const anchor = header.getBoundingClientRect();
+      const bounds = sidebar.getBoundingClientRect();
+      const below = bounds.bottom - anchor.bottom;
+      const above = anchor.top - bounds.top;
+      const upward = below < 220 && above > below;
+      popover.classList.toggle('opens-up', upward);
+      popover.style.setProperty('--session-list-height', `${Math.max(48, (upward ? above : below) - 45)}px`);
+    };
+    place();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    observer?.observe(sidebar);
+    const split = document.getElementById('annotationList');
+    if (split) observer?.observe(split);
+    return () => observer?.disconnect();
+  }, [open]);
+
   const current = sessions.find((s) => s.sessionId === currentId);
   const label = (session: (typeof sessions)[number]) => formatSessionLabel(session, names[session.sessionId]?.trim());
   const title = loading ? '加载会话…' : currentId
-    ? `${association === 'auto' ? '自动关联' : '当前会话'} · ${current ? label(current) : path?.split('/').pop() ?? '文档'} (${currentId.slice(0, 8)})`
+    ? `${association === 'auto' ? '自动关联' : '当前会话'} · ${current ? label(current) : path?.split('/').pop() ?? '文档'}`
     : '未匹配到会话';
   const disabled = loading || running || busy || !path;
 
@@ -66,16 +91,22 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
         className="agent-toolbar-pill"
         id="agentSessionMenuButton"
         type="button"
-        title={currentId ? `${title} · ${currentId}` : title}
+        title={[title, currentId, sessionStats(runs)].filter(Boolean).join('\n')}
         aria-expanded={open}
         onClick={() => {
           if (!open) void onRefreshSessions();
           else setEditing(null);
           setOpen(!open);
         }}
-      >{title}</button>
+      >
+        <span className="agent-session-title">{title}</span>
+        {currentId && <code className="agent-session-id">{currentId.slice(0, 8)}</code>}
+        <svg className="agent-session-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+          <path d="m3 5 3 3 3-3" fill="none" stroke="currentColor" />
+        </svg>
+      </button>
       {open && (
-        <div className="agent-toolbar-popover agent-session-popover" id="agentSessionMenu">
+        <div className="agent-toolbar-popover agent-session-popover" id="agentSessionMenu" ref={menu}>
           <div className="agent-session-actions">
             <button type="button" id="agentNewSessionBtn" disabled={disabled} onClick={() => void run(() => onNewSession())}>新会话</button>
             <button type="button" disabled={disabled || !currentId || !canCarry}
@@ -102,13 +133,13 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
                 ) : (
                   <button type="button" className={`agent-session-item${session.sessionId === currentId ? ' is-current' : ''}`}
                     data-session-id={session.sessionId}
-                    title={label(session)}
+                    title={[label(session), session.localBackend, new Date(session.updatedAt).toLocaleString()]
+                      .filter(Boolean).join(' · ')}
                     disabled={disabled || session.sessionId === currentId}
                     onClick={() => void run(() => onLinkSession(session.sessionId))}>
                     <span className="agent-session-title">{session.sessionId === currentId ? '当前 · ' : ''}{label(session)}</span>
                     <span className="agent-session-meta">
-                      {session.localBackend ? `${session.localBackend === 'codex' ? 'Codex CLI' : session.localBackend} · ` : ''}
-                      {new Date(session.updatedAt).toLocaleString()}
+                      {new Date(session.updatedAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })}
                     </span>
                   </button>
                 )}

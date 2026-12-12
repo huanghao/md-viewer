@@ -3,7 +3,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
 import { SessionBar, type SessionBarActions } from './SessionBar';
-import { Stats } from './Stats';
 import { Tray } from './Tray';
 import { PanelLayout } from './PanelLayout';
 import { PanelSplit } from './PanelSplit';
@@ -58,12 +57,6 @@ export function mountAgentViews(actions: SessionBarActions): void {
   if (compose) {
     const root = createRoot(compose);
     root.render(createElement(Composer));
-    roots.push(root);
-  }
-  const stats = document.getElementById('agentChatStats');
-  if (stats) {
-    const root = createRoot(stats);
-    root.render(createElement(Stats));
     roots.push(root);
   }
 }

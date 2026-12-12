@@ -157,7 +157,9 @@ export function ReplyEntry({ entryData, inputData, draft, onDraftChange, onSubmi
       <textarea
         ref={ref}
         rows={1}
-        placeholder="输入回复内容（Enter 提交，Shift+Enter 换行）"
+        placeholder="回复…"
+        aria-label="回复评论"
+        title="Enter 提交，Shift+Enter 换行"
         {...inputData}
         value={value}
         onChange={(e) => {

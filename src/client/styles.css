@@ -2696,6 +2696,7 @@
       flex-shrink: 0;
       position: relative;
     }
+    #agentChatHeader { flex: 1; min-width: 0; }
     .agent-toolbar-popover-wrap {
       position: relative;
       flex: 1;
@@ -2757,10 +2758,13 @@
       width: min(300px, calc(var(--annotation-sidebar-width) - 20px));
     }
     .agent-session-popover {
+      top: calc(100% + 2px);
+      padding: 6px;
       left: 10px;
       right: 10px;
       width: auto;
     }
+    .agent-session-popover.opens-up { top: auto; bottom: calc(100% + 2px); }
     .agent-menu-section + .agent-menu-section {
       margin-top: 10px;
     }
@@ -2811,8 +2815,8 @@
     .agent-session-list {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      max-height: 260px;
+      gap: 1px;
+      max-height: min(280px, var(--session-list-height, 220px));
       overflow-y: auto;
     }
     .agent-session-item {
@@ -2822,7 +2826,11 @@
       background: transparent;
       color: var(--color-text-primary);
       text-align: left;
-      padding: 7px 8px;
+      padding: 4px 5px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
       font: inherit;
       font-size: 12px;
       cursor: pointer;
@@ -2846,14 +2854,6 @@
       font-size: 12px;
       padding: 8px;
     }
-    .agent-chat-stats {
-      padding: 6px 10px;
-      font-size: var(--text-xs);
-      color: var(--color-text-muted, #999);
-    }
-    .agent-chat-stats:empty {
-      display: none;
-    }
     .agent-chat-messages {
       flex: 1;
       min-height: 0;
@@ -2871,11 +2871,15 @@
       font-size: 12px;
     }
     .agent-run-divider {
+      flex-shrink: 0;
       text-align: center;
       font-size: var(--text-xs);
       color: var(--color-text-muted, #999);
-      margin: 6px 0 2px;
-      padding-top: 6px;
+      margin: 3px 0 0;
+      padding-top: 3px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
       border-top: 1px dashed var(--color-border-subtle);
     }
     .agent-run-divider:first-child {
@@ -2903,18 +2907,9 @@
       position: relative;
       border-radius: var(--radius-md);
       padding: 6px 9px;
-      padding-right: 58px; /* 为绝对定位的 24 小时制时间戳（HH:MM:SS）留位 */
       white-space: pre-wrap;
       word-break: break-word;
       line-height: 1.4;
-    }
-    .agent-msg-time {
-      position: absolute;
-      right: 8px;
-      bottom: 5px;
-      font-size: var(--text-2xs);
-      color: var(--color-text-muted, #aaa);
-      white-space: nowrap;
     }
     .agent-msg-text {
       background: var(--color-bg-subtle);
@@ -2940,15 +2935,12 @@
       align-self: flex-end;
       max-width: 85%;
     }
-    .agent-msg-user .agent-msg-time {
-      color: rgba(255, 255, 255, 0.75);
-    }
     .agent-msg-tool {
       background: transparent;
       color: var(--color-text-muted, #999);
       font-family: var(--font-mono, monospace);
       font-size: 12px;
-      padding: 2px 58px 2px 9px;
+      padding: 2px 9px;
     }
     .agent-msg-error {
       background: var(--color-error-bg);
@@ -2957,7 +2949,7 @@
     .agent-msg-result {
       color: var(--color-text-muted, #999);
       font-size: 12px;
-      padding: 4px 58px 4px 9px;
+      padding: 4px 9px;
     }
     .agent-msg-thinking {
       color: var(--color-text-muted, #999);
@@ -2977,7 +2969,8 @@
       font-size: 12px;
       line-height: 16px;
       color: var(--color-text-muted, #999);
-      min-height: 16px; /* 空与有文字等高，否则「运行中」出现时底栏变高、挤掉消息区底部 */
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .agent-chat-status:empty {
       display: none;
@@ -2988,7 +2981,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 240px;
+      max-height: min(120px, 15vh);
       overflow-y: auto;
     }
     .agent-tray-chip {
@@ -3140,6 +3133,7 @@
       background: var(--color-accent);
     }
     .agent-chat-send-btn {
+      margin-inline-start: auto;
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
@@ -3467,8 +3461,8 @@
     }
     .annotation-reply-entry textarea {
       width: 100%;
-      min-height: 34px;
-      padding: 4px 2px;
+      min-height: 25px;
+      padding: 3px 2px;
       border: none;
       border-radius: 0;
       font-size: var(--text-sm);
@@ -4351,14 +4345,21 @@
 }
 
     .agent-chat-header, .agent-chat-footer { padding-block: 4px; }
-    .agent-chat-status:empty { display: none; }
     .agent-chat-empty { padding: 4px 0; }
     .agent-chat-input { max-height: 24vh; }
     .agent-session-control { flex: 1; min-width: 0; }
     .agent-session-actions { display: flex; gap: 6px; margin-bottom: 4px; }
     .agent-session-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
     .agent-session-entry input { min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); padding: 3px; }
-    .agent-session-id { font-size: var(--text-xs); color: var(--color-text-muted); }
+    .agent-session-control .agent-toolbar-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .agent-session-control .agent-session-title { flex: 1; min-width: 0; }
+    .agent-session-chevron, .agent-session-id, .agent-session-item .agent-session-meta { flex-shrink: 0; }
+    .agent-session-chevron, .agent-session-id { color: var(--color-text-muted); }
+    .agent-session-id { font-size: var(--text-xs); }
     .agent-session-meta { font-size: var(--text-xs); color: var(--color-text-muted); }
     .agent-session-actions button {
       border: 1px solid var(--color-border-subtle);

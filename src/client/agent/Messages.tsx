@@ -28,28 +28,23 @@ const PLAIN_KIND: Record<string, { cls: string; prefix: string }> = {
   thinking: { cls: 'agent-msg-thinking', prefix: '💭 ' },
 };
 
-function Time({ ts }: { ts: number }) {
-  return <span className="agent-msg-time">{fmtTime(ts)}</span>;
-}
-
 function MarkdownMsg({ m }: { m: AgentTranscriptMsg }) {
   const ref = useRef<HTMLDivElement>(null);
-  // 时间戳和正文在同一个节点里（样式依赖 :last-child），所以一起放进 html
-  const html = `${renderMarkdown(m.text)}<span class="agent-msg-time">${fmtTime(m.timestamp)}</span>`;
+  const html = renderMarkdown(m.text);
   useLayoutEffect(() => {
     if (!ref.current) return;
     highlightCodeBlocks(ref.current);
     renderMath(ref.current);
   }, [html]);
-  return <div ref={ref} className="agent-msg agent-msg-text agent-msg-markdown" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} className="agent-msg agent-msg-text agent-msg-markdown" title={fmtTime(m.timestamp)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function Msg({ m }: { m: AgentTranscriptMsg }) {
   const plain = PLAIN_KIND[m.kind];
   if (!plain) return <MarkdownMsg m={m} />;
   return (
-    <div className={`agent-msg ${plain.cls}`}>
-      {plain.prefix}{m.text}<Time ts={m.timestamp} />
+    <div className={`agent-msg ${plain.cls}`} title={fmtTime(m.timestamp)}>
+      {plain.prefix}{m.text}
     </div>
   );
 }
@@ -86,11 +81,18 @@ function TurnMessages({ messages }: { messages: AgentTranscriptMsg[] }) {
 }
 
 function RunDivider({ run }: { run: AgentRun }) {
-  const time = new Date(run.startedAt).toLocaleString();
+  const started = new Date(run.startedAt);
+  const time = started.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
   const duration = run.finishedAt ? fmtDuration(run.finishedAt - run.startedAt) : '运行中';
   let cmd = '';
-  try { cmd = run.command ? JSON.parse(run.command)[0] : ''; } catch { /* 非 JSON 命令不展示 */ }
-  return <div className="agent-run-divider">{time} · {duration}{cmd ? ` · ${cmd}` : ''}</div>;
+  try {
+    const executable = JSON.parse(run.command || '[]')[0];
+    if (typeof executable === 'string') cmd = executable;
+  } catch { /* 非 JSON 命令不展示 */ }
+  const engine = run.usage.model || cmd.split('/').pop();
+  return <div className="agent-run-divider" title={[started.toLocaleString(), duration, engine].filter(Boolean).join(' · ')}>
+    {[time, duration, engine].filter(Boolean).join(' · ')}
+  </div>;
 }
 
 /** 距离底部不足这个值就认为用户「在跟着看」，新内容到来时自动贴底 */

@@ -24,7 +24,6 @@ const PANEL_HTML = `
     <div id="annotationAgentSplit"></div>
     <div id="annotationAgentTab">
     <div class="agent-chat-header" id="agentChatHeader"></div>
-    <div id="agentChatStats"></div>
     <div id="agentChatMessages"></div>
     <div class="agent-chat-footer">
       <span id="agentChatStatus"></span>
@@ -111,12 +110,12 @@ describe('agent-runner 加载与渲染', () => {
     await onAgentTabActivated('/ws/a.md');
     await flush();
     expect(q('agentSessionMenuButton').textContent).toBe('未匹配到会话');
-    expect(q('agentChatStats').textContent).toBe('');
   });
 
   it('历史轮次默认折叠过程，正文和错误保持可见', async () => {
     route('/api/agent/session?', { session: { docPath: '/ws/a.md', sessionId: 's1', running: false, runId: null, updatedAt: 1 } });
     route('/api/agent/runs/by-session', { runs: [run({
+      command: '[]',
       transcript: [
         { kind: 'user', text: '<hi>', timestamp: 1 },
         { kind: 'tool', text: 'Read x', timestamp: 2 },
@@ -143,7 +142,7 @@ describe('agent-runner 加载与渲染', () => {
     expect(el.querySelector('.agent-msg-text')!.textContent).toContain('处理结果');
     expect(el.querySelector('.agent-msg-error')!.textContent).toContain('boom');
     expect(el.textContent).not.toContain('✓ 完成');
-    expect(q('agentChatStats').textContent).toContain('1 次运行');
+    expect(q('agentSessionMenuButton').title).toContain('1 次运行');
   });
 
   it('会话列表：当前会话被标记且禁用', async () => {

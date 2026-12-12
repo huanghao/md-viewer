@@ -178,7 +178,9 @@ export function Composer() {
         className="agent-chat-input"
         id="agentChatInput"
         rows={1}
-        placeholder="给 Agent 发消息（Enter 发送，Shift+Enter 换行）"
+        placeholder="给 Agent 发消息…"
+        aria-label="给 Agent 发消息"
+        title="Enter 发送，Shift+Enter 换行"
         onInput={autoResize}
         onKeyDown={onKeyDown}
       />

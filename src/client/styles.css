@@ -2645,9 +2645,8 @@
     .annotation-agent-tab {
       display: flex;
       flex-direction: column;
-      flex: 3 1 0;
+      flex: var(--agent-flex, 60) 1 0;
       min-height: 0;
-      border-top: 1px solid var(--color-border-subtle);
     }
     .agent-chat-header {
       display: flex;
@@ -3175,13 +3174,13 @@
     }
 
     .annotation-list {
-      flex: 2 1 0;
+      flex: var(--comments-flex, 40) 1 0;
       min-height: 0;
       overflow-y: auto;
       padding: 12px;
       transition: opacity 0.2s ease;
     }
-    .annotation-list:has(> .annotation-empty) {
+    .annotation-sidebar:not(.annotation-split-custom) .annotation-list:has(> .annotation-empty) {
       flex: 0 0 auto;
       padding-block: 0;
     }
@@ -4319,8 +4318,8 @@
     .agent-chat-input { max-height: 24vh; }
     .agent-session-control { flex: 1; min-width: 0; }
     .agent-session-actions { display: flex; gap: 6px; margin-bottom: 4px; }
-    .agent-session-entry { display: grid; grid-template-columns: minmax(0, 1fr) 80px; align-items: center; gap: 6px; }
-    .agent-session-entry input { min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); padding: 3px; }
+    .agent-session-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+    .agent-session-entry input { grid-column: 1 / -1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); padding: 3px; }
     .agent-session-meta { font-size: var(--text-xs); color: var(--color-text-muted); }
     .agent-session-actions button {
       border: 1px solid var(--color-border-subtle);
@@ -4333,3 +4332,25 @@
       padding: 3px 6px;
     }
     .agent-session-actions button:disabled { opacity: 0.5; cursor: default; }
+
+    #annotationAgentSplit { flex: 0 0 auto; }
+    .annotation-agent-split {
+      height: 7px;
+      cursor: row-resize;
+      touch-action: none;
+      background: linear-gradient(var(--color-border-subtle), var(--color-border-subtle)) center / 100% 1px no-repeat;
+    }
+    .annotation-agent-split:hover, .annotation-agent-split:focus-visible {
+      background-image: linear-gradient(var(--color-accent), var(--color-accent));
+    }
+    .agent-session-edit {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 0;
+      background: transparent;
+      color: var(--color-text-muted);
+      cursor: pointer;
+    }
+    .agent-session-edit:hover { color: var(--color-text-primary); }

@@ -35,7 +35,7 @@ async function reloadConversation(path: string): Promise<void> {
     agentStore.dispatch({ type: 'sessionFetched', session, now: Date.now() });
 
     const [runs, sessions] = await Promise.all([
-      session ? fetchRunsBySession(session.sessionId) : [],
+      session ? fetchRunsBySession(session.sessionId, path) : [],
       fetchDocumentAgentSessions(path),
     ]);
     if (token !== loadToken) return;
@@ -78,7 +78,20 @@ async function linkAgentSessionById(sessionId: string): Promise<boolean> {
 }
 
 export function initAgentRunner(): void {
-  mountAgentViews({ onNewSession: createNewAgentSession, onLinkSession: linkAgentSessionById });
+  mountAgentViews({
+    onNewSession: createNewAgentSession,
+    onLinkSession: linkAgentSessionById,
+    onRefreshSessions: async () => {
+      const path = S().docPath;
+      if (!path) return;
+      try {
+        const sessions = await fetchDocumentAgentSessions(path);
+        if (path === S().docPath) agentStore.dispatch({ type: 'sessionsRefreshed', sessions });
+      } catch (err: any) {
+        showError(err?.message || '加载近期会话失败');
+      }
+    },
+  });
 }
 
 // ==================== SSE ====================

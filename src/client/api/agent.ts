@@ -40,12 +40,15 @@ export interface AgentSession {
   docPath: string;
   sessionId: string;
   association?: "auto";
+  localBackend?: "claude" | "codex" | "pi";
+  localProvider?: string;
   running: boolean;
   runId: string | null;
   updatedAt: number;
 }
 
 export interface AgentSessionSummary {
+  localBackend?: AgentSession["localBackend"];
   sessionId: string;
   docPaths: string[];
   updatedAt: number;
@@ -83,8 +86,8 @@ export async function newAgentSession(path: string, carryFrom?: string): Promise
   return data.sessionId;
 }
 
-export async function fetchRunsBySession(sessionId: string): Promise<AgentRun[]> {
-  const response = await fetch(`/api/agent/runs/by-session?sessionId=${encodeURIComponent(sessionId)}`);
+export async function fetchRunsBySession(sessionId: string, path: string): Promise<AgentRun[]> {
+  const response = await fetch(`/api/agent/runs/by-session?sessionId=${encodeURIComponent(sessionId)}&path=${encodeURIComponent(path)}`);
   const data = await readJsonOrThrow(response);
   return Array.isArray(data?.runs) ? data.runs : [];
 }

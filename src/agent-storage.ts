@@ -2,12 +2,15 @@ import { basename, dirname } from "path";
 import { randomUUID } from "crypto";
 import { existsSync } from "fs";
 import { getDb } from "./annotation-db.ts";
+import { getLocalAgentSession, listLocalAgentSessions, type LocalAgentBackend } from "./local-agent-sessions.ts";
 import { normalizeDocPath } from "./annotation-storage.ts";
 
 export interface AgentSession {
   docPath: string;
   sessionId: string;
   association?: "auto";
+  localBackend?: LocalAgentBackend;
+  localProvider?: string;
   running: boolean;
   runId: string | null;
   updatedAt: number;
@@ -222,6 +225,8 @@ export function resetAgentSessionId(docPath: string): string | null {
 }
 
 export interface AgentSessionSummary {
+  localBackend?: LocalAgentBackend;
+  relevance?: number;
   sessionId: string;
   docPaths: string[];
   updatedAt: number;
@@ -303,46 +308,73 @@ export function listRecentDocumentSessions(path: string, workspace: string | nul
   const scope = workspace ?? dirname(path);
   const prefix = workspaceDocPrefix(scope);
   const rows = getDb().query(`
-    SELECT session_id, doc_path, MAX(updated_at) AS updated_at
+    SELECT session_id, doc_path, MAX(updated_at) AS updated_at, MAX(has_run) AS has_run
     FROM (
-      SELECT session_id, doc_path, updated_at FROM agent_sessions
+      SELECT session_id, doc_path, updated_at, 0 AS has_run FROM agent_sessions
       UNION ALL
-      SELECT session_id, doc_path, COALESCE(finished_at, started_at) FROM agent_runs
+      SELECT session_id, doc_path, COALESCE(finished_at, started_at), 1 FROM agent_runs
     )
     WHERE doc_path = ? OR substr(doc_path, 1, length(?)) = ?
     GROUP BY session_id, doc_path
     ORDER BY updated_at DESC, session_id, doc_path
-  `).all(path, prefix, prefix) as Pick<AgentSessionRow, "session_id" | "doc_path" | "updated_at">[];
+  `).all(path, prefix, prefix) as Array<Pick<AgentSessionRow, "session_id" | "doc_path" | "updated_at"> & { has_run: number }>;
   const sessions = new Map<string, AgentSessionSummary>();
   for (const row of rows) {
+    const relevance = row.doc_path === path && row.has_run ? 2 : 0;
     const session = sessions.get(row.session_id);
-    if (session) session.docPaths.push(row.doc_path);
-    else sessions.set(row.session_id, {
-      sessionId: row.session_id, docPaths: [row.doc_path], updatedAt: row.updated_at, firstPrompt: null,
+    if (session) {
+      session.docPaths.push(row.doc_path);
+      session.relevance = Math.max(session.relevance ?? 0, relevance);
+    } else sessions.set(row.session_id, {
+      sessionId: row.session_id, docPaths: [row.doc_path], updatedAt: row.updated_at, firstPrompt: null, relevance,
     });
   }
   const currentId = getAgentSession(path)?.sessionId;
-  const recent = [...sessions.values()].slice(0, 15);
+  const localSessions = listLocalAgentSessions();
+  const archivedCurrent = currentId && !localSessions.some((local) => local.sessionId === currentId)
+    ? getLocalAgentSession(currentId) : undefined;
+  for (const local of archivedCurrent ? [...localSessions, archivedCurrent] : localSessions) {
+    const { sessionId, cwd, backend, firstPrompt, updatedAt, editedPaths, mentionedPaths } = local;
+    const relevance = editedPaths.has(path) ? 3 : mentionedPaths.has(path) ? 1 : 0;
+    if (!relevance && cwd !== scope && !cwd.startsWith(prefix) && !sessions.has(sessionId)) continue;
+    const existing = sessions.get(sessionId);
+    sessions.set(sessionId, {
+      sessionId, firstPrompt, localBackend: backend,
+      docPaths: [...new Set([...(existing?.docPaths ?? []), ...editedPaths])].slice(0, 30),
+      updatedAt: Math.max(updatedAt, existing?.updatedAt ?? 0),
+      relevance: Math.max(relevance, existing?.relevance ?? 0),
+    });
+  }
+  const filename = basename(path).toLowerCase();
+  for (const session of sessions.values()) {
+    session.firstPrompt ??= getSessionFirstPrompt(session.sessionId);
+    session.relevance = Math.max(session.relevance ?? 0,
+      !session.localBackend && session.firstPrompt?.toLowerCase().includes(filename) ? 1 : 0);
+  }
+  const ranked = [...sessions.values()].sort((a, b) =>
+    (b.relevance ?? 0) - (a.relevance ?? 0) || b.updatedAt - a.updatedAt);
+  const recent = ranked.slice(0, 25);
   const current = currentId ? sessions.get(currentId) : undefined;
   if (current && !recent.includes(current)) recent.unshift(current);
-  for (const session of recent) session.firstPrompt = getSessionFirstPrompt(session.sessionId);
   return recent;
 }
 
 export function resolveDocumentAgentSession(path: string, workspace: string | null): AgentSession | null {
   path = normalizeDocPath(path);
   let session = getAgentSession(path);
-  if (!session) {
+  if (!session || (session.association === "auto" && !session.running && !sessionHasHistory(session.sessionId))) {
     const candidates = listRecentDocumentSessions(path, workspace);
-    const filename = basename(path).toLowerCase();
-    const match = candidates.find((candidate) => candidate.docPaths.includes(path))
-      ?? candidates.find((candidate) => candidate.firstPrompt?.toLowerCase().includes(filename));
-    if (!match) return null;
-    upsertSessionId(path, null, match.sessionId, "auto");
-    session = getAgentSession(path)!;
+    const match = candidates.find((candidate) => candidate.relevance);
+    const currentMatch = candidates.find((candidate) => candidate.sessionId === session?.sessionId);
+    if (match && (!session || (match.relevance ?? 0) > (currentMatch?.relevance ?? 0))) {
+      upsertSessionId(path, session, match.sessionId, "auto");
+      session = getAgentSession(path);
+    }
   }
+  if (!session) return null;
+  const local = getLocalAgentSession(session.sessionId);
   const runId = getRunningRunIdForSession(session.sessionId);
-  return { ...session, running: !!runId, runId };
+  return { ...session, localBackend: local?.backend, localProvider: local?.provider, running: !!runId, runId };
 }
 
 export function getAgentSessionContext(sessionId: string): string | null {
@@ -359,7 +391,8 @@ export function createDocumentAgentSession(path: string, sourceId?: string): str
       SELECT * FROM agent_runs WHERE session_id = ? AND status != 'running'
       ORDER BY started_at DESC, rowid DESC LIMIT 2
     `).all(sourceId);
-    const messages = rows.reverse().flatMap((row) => rowToRun(row).transcript)
+    const messages = (rows.length ? rows.reverse().flatMap((row) => rowToRun(row).transcript)
+      : getLocalAgentSession(sourceId)?.transcript ?? [])
       .filter((message) => message.kind === "user" || message.kind === "text")
       .slice(-4)
       .map((message) => `${message.kind === "user" ? "用户" : "Agent"}：${message.text.slice(-800)}`);

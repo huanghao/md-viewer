@@ -4,6 +4,7 @@ import { storageGetNumber, storageSet } from '../utils/storage';
 import { isSubmitKey } from '../utils/input-keys';
 import { submitRun } from './actions';
 import { useAgentState } from './useAgentState';
+import { AGENT_ENGINES } from './engines';
 import { useEngine } from './useEngine';
 
 const INPUT_DEFAULT_MIN_HEIGHT = 31;
@@ -32,7 +33,13 @@ function Chip({ kind, label, command }: { kind: string; label: string; command?:
 export function Composer() {
   const docPath = useAgentState((s) => s.docPath);
   const running = useAgentState((s) => s.running || s.loading);
-  const engine = useEngine();
+  const localBackend = useAgentState((s) => s.localBackend);
+  const localProvider = useAgentState((s) => s.localProvider);
+  const sessionEngine = AGENT_ENGINES.find((option) =>
+    option.backend === localBackend && option.provider === localProvider);
+  const nativeEngine = localBackend === 'codex' ? { backend: 'codex', label: 'Codex CLI' }
+    : localBackend === 'pi' && localProvider && !sessionEngine ? { backend: 'pi', provider: localProvider, label: localProvider } : null;
+  const engine = useEngine(sessionEngine?.id);
   const input = useRef<HTMLTextAreaElement>(null);
   // 输入框内容交给浏览器原生管理（撤销栈、Emacs 键、输入法都依赖它），不做受控组件
   const minHeight = useRef(INPUT_DEFAULT_MIN_HEIGHT);
@@ -69,7 +76,7 @@ export function Composer() {
         typed: el?.value ?? '',
         mdvOn,
         mdvPath: mdvOn && mdvPathOn && appState.currentFile ? docRelPath(appState.currentFile) : null,
-        engine: engine.runParams(),
+        engine: nativeEngine ?? engine.runParams(),
       },
       () => {
         setMdvOn(false);
@@ -161,8 +168,8 @@ export function Composer() {
           title="插入 /mdv 命令，并带上当前文档"
           onClick={() => { setMdvOn(true); setMdvPathOn(true); input.current?.focus(); }}
         >/mdv</button>
-        <div className="agent-model-controls">
-          <select className="agent-chat-select agent-engine-select" id="agentEngineSelect" title="Engine" value={engine.engineId} onChange={(e) => engine.setEngine(e.target.value)}>
+        {nativeEngine ? <span className="agent-session-meta">{nativeEngine.label} · 会话模型</span> : <div className="agent-model-controls">
+          <select className="agent-chat-select agent-engine-select" id="agentEngineSelect" title="Engine" value={engine.engineId} disabled={!!sessionEngine} onChange={(e) => engine.setEngine(e.target.value)}>
             {engine.engines.map((e) => (
               <option key={e.id} value={e.id} disabled={!e.available}>{e.label}{e.available ? '' : '（不可用）'}</option>
             ))}
@@ -176,7 +183,7 @@ export function Composer() {
               {engine.thinkingLevels.map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
           </span>
-        </div>
+        </div>}
         <button
           className={`agent-chat-send-btn${running ? ' is-running' : ''}`}
           id="agentChatSendBtn"

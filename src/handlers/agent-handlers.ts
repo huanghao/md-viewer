@@ -9,6 +9,7 @@ import {
   finishAgentRun,
   resolveDocumentAgentSession,
   createDocumentAgentSession,
+  getAgentSession,
   getAgentSessionContext,
   getAgentSessionOrigin,
   listRecentDocumentSessions,
@@ -23,6 +24,7 @@ import {
   type AgentRunUsage,
   type AgentTranscriptMsg,
 } from "../agent-storage.ts";
+import { getLocalAgentSession } from "../local-agent-sessions.ts";
 import { log } from "../utils.ts";
 import { buildPiArgv, handlePiEventLine } from "../pi-agent.ts";
 import { listPiModels, listPiProviders } from "../pi-models.ts";
@@ -98,9 +100,10 @@ export async function handleStartAgentRun(c: Context) {
 
   const workspacePath = findWorkspaceForPath(docPath);
   const sessionId = ensureAgentSessionId(docPath, existingSession?.sessionId ?? body?.sessionIdOverride);
-  const isResume = sessionHasHistory(sessionId);
+  const local = getLocalAgentSession(sessionId);
+  const isResume = !!local || sessionHasHistory(sessionId);
   const origin = getAgentSessionOrigin(sessionId);
-  const cwd = origin ? (origin.workspace ?? dirname(origin.docPath)) : (workspacePath ?? dirname(docPath));
+  const cwd = local?.cwd ?? (origin ? (origin.workspace ?? dirname(origin.docPath)) : (workspacePath ?? dirname(docPath)));
   const previousArgv: string[] = origin ? JSON.parse(origin.command) : [];
   const sameBackend = (command: string[]) => !origin
     || JSON.stringify(previousArgv.slice(0, previousArgv.indexOf("-p"))) === JSON.stringify(command);
@@ -111,61 +114,44 @@ export async function handleStartAgentRun(c: Context) {
   const sentPrompt = buildSentPrompt(customPrompt, docPath)
     + (context ? `\n\n[上一会话摘录]\n${context}\n[/上一会话摘录]` : "");
 
-  // pi（earendil-works/pi）是并排试用的另一条 Agent 运行时路径，不走 agent-backends.yaml
-  // 那套 claude 系 CLI 的 argv/解析逻辑（形状完全不同，见 pi-agent.ts 头部注释），
-  // 复用同一套 session/run 存储 + SSE 广播，只是 spawn 和解析这两步单独实现。
-  if (body?.backend === "pi") {
-    const displayPrompt = customPrompt;
-    const argv = buildPiArgv({ prompt: sentPrompt, sessionId, provider: runOptions.provider || "kimi-coding", model: runOptions.model, thinking: runOptions.thinking });
-
-    if (!sameBackend(argv.slice(0, 1))) return backendMismatch();
-    const runId = randomUUID();
-    if (!tryMarkAgentRunning(docPath, runId)) {
-      return c.json({ error: "该文档已有 Agent 运行中" }, 409);
-    }
-    insertAgentRun({ id: runId, docPath, sessionId, workspacePath, command: argv });
-
-    let proc: Bun.Subprocess<"ignore", "pipe", "pipe">;
-    try {
-      // -p 非交互模式不需要 stdin，显式 ignore 避免子进程挂在悬空的 pipe 上等输入
-      proc = Bun.spawn(argv, { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-    } catch (error: any) {
-      finishAgentRun(runId, { status: "error", error: error?.message || "启动 pi 进程失败" });
-      markAgentIdle(docPath);
-      return c.json({ error: error?.message || "启动 pi 进程失败" }, 500);
-    }
-
-    setAgentRunPid(runId, proc.pid);
-    void streamPiAgentRun(proc, { runId, docPath, sessionId, initialPrompt: displayPrompt });
-
-    return c.json({ success: true, runId, sessionId, resumed: isResume, command: argv, backend: "pi" });
+  if (local && local.backend !== body.backend) {
+    return c.json({ error: `该会话由 ${local.backend} 持有，请刷新会话或新建会话` }, 409);
+  }
+  if (body.backend === "codex" && !local) {
+    return c.json({ error: "该 Codex CLI 会话的本地日志不可用" }, 409);
   }
 
-  let agentCommand: string[];
+  let argv: string[];
   let backendName: string;
-  try {
-    const resolved = resolveAgentCommand(body?.backend?.trim() || null);
-    agentCommand = resolved.command;
-    backendName = resolved.backendName;
-  } catch (error: any) {
-    return c.json({ error: error?.message || "Agent backend 不可用" }, 503);
+  if (body.backend === "codex") {
+    const binary = Bun.which("codex");
+    if (!binary) return c.json({ error: "找不到 Codex CLI 可执行文件" }, 503);
+    backendName = "codex";
+    argv = [binary, "exec", "resume", "--json", "--skip-git-repo-check", "--", sessionId, sentPrompt];
+  } else if (body.backend === "pi") {
+    argv = buildPiArgv({ prompt: sentPrompt, sessionId, provider: runOptions.provider || local?.provider || "kimi-coding", model: runOptions.model, thinking: runOptions.thinking });
+    if (!local && !sameBackend(argv.slice(0, 1))) return backendMismatch();
+    backendName = "pi";
+  } else {
+    let agentCommand: string[];
+    try {
+      const resolved = resolveAgentCommand(body?.backend?.trim() || null);
+      agentCommand = resolved.command;
+      backendName = resolved.backendName;
+    } catch (error: any) {
+      return c.json({ error: error?.message || "Agent backend 不可用" }, 503);
+    }
+    if (!local && !sameBackend(agentCommand)) return backendMismatch();
+    argv = [
+      ...agentCommand,
+      "-p", sentPrompt,
+      isResume ? "--resume" : "--session-id", sessionId,
+      "--output-format", "stream-json",
+      "--verbose",
+      ...agentSystemPromptArgs(backendName),
+      ...(runOptions.model ? ["--model", runOptions.model] : []),
+    ];
   }
-
-  if (!sameBackend(agentCommand)) return backendMismatch();
-
-  // displayPrompt：透传给前端/落库展示的原始内容；sentPrompt：实际发给 CLI 的内容——
-  // 自定义消息里通常不会带文件路径（比如"这个文件写的是什么"），必须每轮都显式带上文档路径，
-  // 否则 agent 会把"这个文件"理解成系统提示里注入的其它文件（比如 CLAUDE.md）。
-  const displayPrompt = customPrompt;
-  const argv = [
-    ...agentCommand,
-    "-p", sentPrompt,
-    isResume ? "--resume" : "--session-id", sessionId,
-    "--output-format", "stream-json",
-    "--verbose",
-    ...agentSystemPromptArgs(backendName),
-    ...(runOptions.model ? ["--model", runOptions.model] : []),
-  ];
 
   const runId = randomUUID();
   if (!tryMarkAgentRunning(docPath, runId)) {
@@ -175,7 +161,7 @@ export async function handleStartAgentRun(c: Context) {
 
   let proc: Bun.Subprocess<"ignore", "pipe", "pipe">;
   try {
-    proc = Bun.spawn(argv, { cwd, stdout: "pipe", stderr: "pipe" });
+    proc = Bun.spawn(argv, { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   } catch (error: any) {
     finishAgentRun(runId, { status: "error", error: error?.message || "启动 Agent 进程失败" });
     markAgentIdle(docPath);
@@ -183,9 +169,11 @@ export async function handleStartAgentRun(c: Context) {
   }
 
   setAgentRunPid(runId, proc.pid);
-  void streamAgentRun(proc, { runId, docPath, sessionId, initialPrompt: displayPrompt });
+  const ctx = { runId, docPath, sessionId, initialPrompt: customPrompt };
+  if (backendName === "pi") void streamPiAgentRun(proc, ctx);
+  else void streamAgentRun(proc, ctx, backendName === "codex");
 
-  return c.json({ success: true, runId, sessionId, resumed: isResume, command: agentCommand, backend: backendName });
+  return c.json({ success: true, runId, sessionId, resumed: isResume, command: backendName === "pi" || backendName === "codex" ? argv : argv.slice(0, argv.indexOf("-p")), backend: backendName });
 }
 
 export function handleListAgentBackends(c: Context) {
@@ -235,14 +223,29 @@ function fmtTokens(n: number): string {
   return `${n} tokens`;
 }
 
+export function codexEventAsStreamJson(line: string): string | null {
+  let event;
+  try { event = JSON.parse(line); } catch { return null; }
+  if (event?.type === "item.completed" && event.item?.type === "agent_message" && typeof event.item.text === "string") {
+    return JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: event.item.text }] } });
+  }
+  if (event?.type === "turn.completed") return JSON.stringify({ type: "result", usage: event.usage });
+  if (event?.type === "turn.failed") {
+    return JSON.stringify({ type: "result", is_error: true, result: event.error?.message || "Codex CLI 回合失败" });
+  }
+  return null;
+}
+
 async function streamAgentRun(
   proc: Bun.Subprocess<"ignore", "pipe", "pipe">,
-  ctx: { runId: string; docPath: string; sessionId: string; initialPrompt: string }
+  ctx: { runId: string; docPath: string; sessionId: string; initialPrompt: string },
+  codex = false,
 ) {
   const { runId, docPath, sessionId, initialPrompt } = ctx;
   let finalized = false;
   const transcript: AgentTranscriptMsg[] = [{ kind: "user", text: initialPrompt, timestamp: Date.now() }];
 
+  const stderr = new Response(proc.stderr).text().catch(() => "");
   const decoder = new TextDecoder();
   let buffer = "";
   try {
@@ -253,7 +256,8 @@ async function streamAgentRun(
         const line = buffer.slice(0, idx).trim();
         buffer = buffer.slice(idx + 1);
         if (!line) continue;
-        finalized = handleAgentEventLine(line, runId, docPath, sessionId, transcript) || finalized;
+        const eventLine = codex ? codexEventAsStreamJson(line) : line;
+        if (eventLine && !finalized) finalized = handleAgentEventLine(eventLine, runId, docPath, sessionId, transcript);
       }
     }
   } catch (error: any) {
@@ -263,9 +267,10 @@ async function streamAgentRun(
   const exitCode = await proc.exited;
 
   if (!finalized) {
-    const stderrText = await new Response(proc.stderr).text().catch(() => "");
-    const status = exitCode === 0 ? "success" : "error";
-    const error = exitCode === 0 ? undefined : (stderrText || `退出码 ${exitCode}`);
+    const stderrText = await stderr;
+    const status = exitCode === 0 && !codex ? "success" : "error";
+    const error = status === "success" ? undefined
+      : (stderrText || (codex && exitCode === 0 ? "Codex CLI 未返回回合完成事件" : `退出码 ${exitCode}`));
     if (error) transcript.push({ kind: "error", text: error, timestamp: Date.now() });
     finishAgentRun(runId, { status, error, transcript });
     markAgentIdle(docPath);
@@ -426,5 +431,21 @@ export async function handleNewAgentSession(c: Context) {
 export async function handleGetRunsBySession(c: Context) {
   const sessionId = c.req.query("sessionId");
   if (!sessionId) return c.json({ error: "缺少 sessionId 参数" }, 400);
-  return c.json({ runs: getRunsBySession(sessionId) });
+  const runs = getRunsBySession(sessionId);
+  const path = c.req.query("path");
+  if (!path) return c.json({ runs });
+  const docPath = resolve(path);
+  if (getAgentSession(docPath)?.sessionId !== sessionId) {
+    return c.json({ error: "当前文档未关联该会话" }, 404);
+  }
+  const local = getLocalAgentSession(sessionId);
+  if (!local) return c.json({ runs });
+  const cutoff = runs[0]?.startedAt ?? Infinity;
+  const transcript = local.transcript.filter((message) => message.timestamp < cutoff);
+  if (transcript.length) runs.unshift({
+    id: `local-${sessionId}`, docPath, sessionId, workspacePath: local.cwd,
+    command: "[]", status: "success", startedAt: transcript[0].timestamp,
+    finishedAt: transcript.at(-1)!.timestamp, usage: {}, error: null, transcript,
+  });
+  return c.json({ runs });
 }

@@ -7,8 +7,11 @@ import type { AgentRun, AgentSession, AgentSessionSummary, AgentTranscriptMsg } 
 
 export interface AgentState {
   docPath: string | null;
+  split?: number;
   sessionId: string | null;
   association?: "auto";
+  localBackend?: AgentSession["localBackend"];
+  localProvider?: string;
   /** 当前正在跑的 run；SSE 事件只认这个 id */
   runId: string | null;
   /** 本页面收到的实时消息（当前 run） */
@@ -39,6 +42,8 @@ export type AgentAction =
   | { type: 'docChanged'; path: string | null }
   | { type: 'cleared' }
   | { type: 'loadStarted' }
+  | { type: 'splitChanged'; split: number }
+  | { type: 'sessionsRefreshed'; sessions: AgentSessionSummary[] }
   | { type: 'sessionFetched'; session: AgentSession | null; now: number }
   | { type: 'loaded'; runs: AgentRun[]; sessions: AgentSessionSummary[]; updatedAt?: number; now: number }
   | { type: 'sent'; text: string; now: number }
@@ -90,9 +95,13 @@ export function messagesFromProgressEvent(evt: any, now: number): AgentTranscrip
 export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
   switch (a.type) {
     case 'docChanged':
-      return a.path === s.docPath ? s : { ...initialAgentState, docPath: a.path };
+      return a.path === s.docPath ? s : { ...initialAgentState, docPath: a.path, split: s.split };
     case 'cleared':
       return { ...s, live: [], pastRuns: [], sessionId: null };
+    case 'splitChanged':
+      return { ...s, split: a.split };
+    case 'sessionsRefreshed':
+      return { ...s, sessions: a.sessions };
     case 'loadStarted':
       return { ...s, loading: true };
     case 'sessionFetched': {
@@ -103,7 +112,7 @@ export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
         : runId === s.runId && s.live.length > 0
           ? s.live
           : [{ kind: 'result' as const, text: RECONNECT_PLACEHOLDER, timestamp: a.now }];
-      return { ...s, sessionId: a.session?.sessionId ?? null, association: a.session?.association, runId, live };
+      return { ...s, sessionId: a.session?.sessionId ?? null, association: a.session?.association, localBackend: a.session?.localBackend, localProvider: a.session?.localProvider, runId, live };
     }
     case 'loaded':
       return {

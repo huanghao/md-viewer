@@ -7,9 +7,10 @@ export interface SessionBarActions {
   /** 返回 true 表示成功，菜单随之关闭 */
   onNewSession: (carryFrom?: string) => Promise<boolean>;
   onLinkSession: (sessionId: string) => Promise<boolean>;
+  onRefreshSessions: () => Promise<void>;
 }
 
-export function SessionBar({ onNewSession, onLinkSession }: SessionBarActions) {
+export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: SessionBarActions) {
   const sessions = useAgentState((s) => s.sessions);
   const currentId = useAgentState((s) => s.sessionId);
   const association = useAgentState((s) => s.association);
@@ -20,6 +21,7 @@ export function SessionBar({ onNewSession, onLinkSession }: SessionBarActions) {
     run.transcript.some((message) => message.kind === 'user' || message.kind === 'text')));
   const [busy, setBusy] = useState(false);
   const [names, setNames] = useState(() => storageGet<Record<string, string>>('md-viewer:agent-session-names', {}));
+  const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
 
@@ -27,7 +29,7 @@ export function SessionBar({ onNewSession, onLinkSession }: SessionBarActions) {
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+      if (!wrap.current?.contains(e.target as Node)) { setOpen(false); setEditing(null); }
     };
     document.addEventListener('click', onDoc);
     return () => document.removeEventListener('click', onDoc);
@@ -57,7 +59,11 @@ export function SessionBar({ onNewSession, onLinkSession }: SessionBarActions) {
         type="button"
         title={currentId ? `${title} · ${currentId}` : title}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) void onRefreshSessions();
+          else setEditing(null);
+          setOpen(!open);
+        }}
       >{title}</button>
       {open && (
         <div className="agent-toolbar-popover agent-session-popover" id="agentSessionMenu">
@@ -69,21 +75,45 @@ export function SessionBar({ onNewSession, onLinkSession }: SessionBarActions) {
           <div className="agent-session-list">
             {sessions.map((session) => (
               <div className="agent-session-entry" key={session.sessionId}>
-                <button type="button" className={`agent-session-item${session.sessionId === currentId ? ' is-current' : ''}`}
-                  data-session-id={session.sessionId}
-                  title={session.sessionId}
-                  disabled={disabled || session.sessionId === currentId}
-                  onClick={() => void run(() => onLinkSession(session.sessionId))}>
-                  <span className="agent-session-title">{session.sessionId === currentId ? '当前 · ' : ''}{label(session)}</span>
-                  <span className="agent-session-meta">{new Date(session.updatedAt).toLocaleString()}</span>
-                </button>
-                <input aria-label={`会话备注名 · ${session.sessionId.slice(0, 8)}`}
-                  placeholder="备注名" maxLength={80} value={names[session.sessionId] ?? ''}
-                  onInput={(event) => {
-                    const next = { ...names, [session.sessionId]: event.currentTarget.value };
-                    setNames(next);
-                    storageSet('md-viewer:agent-session-names', next);
-                  }} />
+                {editing === session.sessionId ? (
+                  <input autoFocus aria-label="会话名称" maxLength={80}
+                    defaultValue={names[session.sessionId] ?? ''}
+                    title="⌘ Enter 保存，Esc 取消"
+                    onBlur={() => setEditing(null)}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                      if (event.key === 'Escape') {
+                        event.stopPropagation();
+                        setEditing(null);
+                      }
+                      if (event.key !== 'Enter' || !event.metaKey) return;
+                      event.preventDefault();
+                      const next = { ...names, [session.sessionId]: event.currentTarget.value.trim() };
+                      setNames(next);
+                      storageSet('md-viewer:agent-session-names', next);
+                      setEditing(null);
+                    }} />
+                ) : (
+                  <>
+                    <button type="button" className={`agent-session-item${session.sessionId === currentId ? ' is-current' : ''}`}
+                      data-session-id={session.sessionId}
+                      title={`${label(session)} · ${session.sessionId}`}
+                      disabled={disabled || session.sessionId === currentId}
+                      onClick={() => void run(() => onLinkSession(session.sessionId))}>
+                      <span className="agent-session-title">{session.sessionId === currentId ? '当前 · ' : ''}{label(session)}</span>
+                      <span className="agent-session-meta">
+                        {session.localBackend ? `${session.localBackend === 'codex' ? 'Codex CLI' : session.localBackend} · ` : ''}
+                        {new Date(session.updatedAt).toLocaleString()}
+                      </span>
+                    </button>
+                    <button type="button" className="agent-session-edit" title="编辑会话名称" aria-label="编辑会话名称"
+                      onClick={() => setEditing(session.sessionId)}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true">
+                        <path d="m3 10 7.5-7.5 3 3L6 13H3v-3Zm6-6 3 3" />
+                      </svg>
+                    </button>
+                  </>
+                )}
               </div>
             ))}
           </div>

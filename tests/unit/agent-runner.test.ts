@@ -18,7 +18,10 @@ import { agentStore } from '../../src/client/agent/store';
  */
 
 const PANEL_HTML = `
-  <div id="annotationAgentTab">
+  <div class="annotation-sidebar">
+    <div id="annotationList"></div>
+    <div id="annotationAgentSplit"></div>
+    <div id="annotationAgentTab">
     <div class="agent-chat-header" id="agentChatHeader"></div>
     <div id="agentChatStats"></div>
     <div id="agentChatMessages"></div>
@@ -26,6 +29,7 @@ const PANEL_HTML = `
       <span id="agentChatStatus"></span>
       <div id="agentTrayRoot"></div>
       <div id="agentChatCompose"></div>
+    </div>
     </div>
   </div>`;
 
@@ -161,6 +165,17 @@ describe('agent-runner 加载与渲染', () => {
   });
 });
 
+it('分割线支持键盘调整并记住高度', async () => {
+  await flush();
+  const split = document.querySelector<HTMLElement>('[role="separator"]')!;
+  split.dispatchEvent(new (window as any).KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  await flush();
+  expect(split.getAttribute('aria-valuenow')).toBe('45');
+  expect(document.querySelector<HTMLElement>('.annotation-sidebar')!.style.getPropertyValue('--comments-flex')).toBe('45');
+  expect(localStorage.getItem('md-viewer:annotation-agent-split')).toBe('45');
+  localStorage.removeItem('md-viewer:annotation-agent-split');
+});
+
 describe('agent-runner 会话菜单', () => {
   const sessions = { sessions: [
     { sessionId: 's1abcdefgh', docPaths: ['/ws/a.md'], updatedAt: 1, firstPrompt: '第一问' },
@@ -216,9 +231,12 @@ describe('agent-runner 会话菜单', () => {
     await open();
     q('agentSessionMenuButton').click();
     await flush();
+    expect(menu().querySelector('input')).toBeNull();
+    menu().querySelector<HTMLButtonElement>('.agent-session-edit')!.click();
+    await flush();
     const field = menu().querySelector('input')!;
     field.value = '编辑笔记';
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new (window as any).KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }));
     await flush();
     expect(q('agentSessionMenuButton').textContent).toContain('编辑笔记');
     const carry = [...menu().querySelectorAll('button')].find((button) => button.textContent === '带最近片段新建')!;

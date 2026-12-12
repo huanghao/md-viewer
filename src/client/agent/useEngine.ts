@@ -21,7 +21,7 @@ function lsSet(key: string, value: string | null): void {
 }
 
 /** 引擎 / 模型 / 思考强度三个下拉框的状态与派生数据 */
-export function useEngine() {
+export function useEngine(sessionEngine?: string) {
   const [backends, setBackends] = useState<AgentBackendStatus[]>([]);
   const [providers, setProviders] = useState<string[]>([]);
   const [userEngine, setUserEngine] = useState<string | null>(null);
@@ -37,7 +37,7 @@ export function useEngine() {
   }, []);
 
   const availability = useMemo(() => engineAvailability(providers, backends), [providers, backends]);
-  const engineId = userEngine ?? pickEngine(lsGet(AGENT_ENGINE_KEY), availability);
+  const engineId = sessionEngine ?? userEngine ?? pickEngine(lsGet(AGENT_ENGINE_KEY), availability);
   const engine = findEngine(engineId);
   const provider = engine.provider;
 

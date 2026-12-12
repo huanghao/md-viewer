@@ -5,6 +5,7 @@ import { Messages } from './Messages';
 import { SessionBar, type SessionBarActions } from './SessionBar';
 import { Stats } from './Stats';
 import { Tray } from './Tray';
+import { PanelSplit } from './PanelSplit';
 import { StatusLine } from './StatusLine';
 
 /**
@@ -16,6 +17,12 @@ let roots: Root[] = [];
 
 export function mountAgentViews(actions: SessionBarActions): void {
   unmountAgentViews();
+  const split = document.getElementById('annotationAgentSplit');
+  if (split) {
+    const root = createRoot(split);
+    root.render(createElement(PanelSplit));
+    roots.push(root);
+  }
   const messages = document.getElementById('agentChatMessages');
   if (messages) {
     const root = createRoot(messages);

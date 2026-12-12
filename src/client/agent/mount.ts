@@ -6,7 +6,6 @@ import { SessionBar, type SessionBarActions } from './SessionBar';
 import { Tray } from './Tray';
 import { PanelLayout } from './PanelLayout';
 import { PanelSplit } from './PanelSplit';
-import { StatusLine } from './StatusLine';
 
 /**
  * Agent 面板的 React 挂载点。容器节点仍是 public/index.html 里的固定元素
@@ -39,12 +38,6 @@ export function mountAgentViews(actions: SessionBarActions): void {
   if (header) {
     const root = createRoot(header);
     root.render(createElement(SessionBar, actions));
-    roots.push(root);
-  }
-  const status = document.getElementById('agentChatStatus');
-  if (status) {
-    const root = createRoot(status);
-    root.render(createElement(StatusLine));
     roots.push(root);
   }
   const tray = document.getElementById('agentTrayRoot');

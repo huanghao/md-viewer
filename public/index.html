@@ -80,6 +80,7 @@
     <aside class="annotation-sidebar" id="annotationSidebar">
       <div class="annotation-tabs" id="annotationTabs">
         <div id="annotationLayoutControls"></div>
+        <div id="agentChatHeader"></div>
         <div class="annotation-tab-actions">
           <div class="annotation-tab-actions-group" id="annotationCommentsActions">
             <button class="annotation-icon-btn" id="annotationResolveAllBtn" title="全部解决" aria-label="全部解决">
@@ -92,6 +93,7 @@
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12L9.5 8v4.5l-3-1.5V8z"/></svg>
             </button>
           </div>
+          <div id="annotationLayoutToggle"></div>
           <button class="annotation-icon-btn" id="annotationSidebarClose" title="收起评论" aria-label="收起评论">
             <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="fill:none"><rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none"/><path d="M10 2.5v11"/></svg>
           </button>
@@ -109,10 +111,6 @@
       </div>
       <div id="annotationAgentSplit"></div>
       <section class="annotation-agent-tab" id="annotationAgentTab" aria-label="Agent">
-        <div class="agent-chat-header">
-          <div id="agentChatHeader"></div>
-          <span class="agent-chat-status" id="agentChatStatus"></span>
-        </div>
         <div class="agent-chat-messages" id="agentChatMessages"></div>
         <div class="agent-chat-footer">
           <div id="agentTrayRoot" style="display:contents"></div>

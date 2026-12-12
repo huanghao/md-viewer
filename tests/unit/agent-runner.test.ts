@@ -19,14 +19,16 @@ import { agentStore } from '../../src/client/agent/store';
 
 const PANEL_HTML = `
   <div class="annotation-sidebar">
-    <div id="annotationLayoutControls"></div>
+    <div class="annotation-tabs">
+      <div id="annotationLayoutControls"></div>
+      <div id="agentChatHeader"></div>
+      <div id="annotationLayoutToggle"></div>
+    </div>
     <div id="annotationList"></div>
     <div id="annotationAgentSplit"></div>
     <div id="annotationAgentTab">
-    <div class="agent-chat-header" id="agentChatHeader"></div>
     <div id="agentChatMessages"></div>
     <div class="agent-chat-footer">
-      <span id="agentChatStatus"></span>
       <div id="agentTrayRoot"></div>
       <div id="agentChatCompose"></div>
     </div>
@@ -277,7 +279,7 @@ describe('agent-runner 会话菜单', () => {
     field.value = '编辑笔记';
     menu().querySelector<HTMLButtonElement>('[aria-label="保存会话名称"]')!.click();
     await flush();
-    expect(q('agentSessionMenuButton').textContent).toContain('编辑笔记');
+    expect(q('agentSessionMenuButton').title).toContain('编辑笔记');
     const carry = [...menu().querySelectorAll('button')].find((button) => button.textContent === '带最近片段新建')!;
     carry.click();
     await flush();
@@ -364,9 +366,20 @@ describe('agent-runner 运行中重连与实时事件', () => {
     expect(q('agentChatMessages').textContent).toContain('重新连接到运行中的任务');
     expect((q('agentChatSendBtn') as HTMLButtonElement).disabled).toBe(true);
     expect(q('agentChatSendBtn').classList.contains('is-running')).toBe(true);
-    expect(q('agentChatStatus').textContent).toContain('Agent 运行中');
+    expect(q('agentChatStatus').title).toContain('当前会话运行中');
     // 运行中的 run 不重复出现在历史里
     expect(q('agentChatMessages').querySelectorAll('.agent-run-divider').length).toBe(0);
+  });
+
+  it('全局计数随其他文档的运行状态更新', async () => {
+    route('/api/agent/activity', { runningDocuments: 2 });
+    handleAgentRunStatusEvent({ runId: 'another-run', docPath: '/ws/b.md', status: 'running' });
+    await flush();
+    expect(q('agentChatStatus').textContent).toBe('Agent(2)');
+    route('/api/agent/activity', { runningDocuments: 1 });
+    handleAgentRunStatusEvent({ runId: 'another-run', docPath: '/ws/b.md', status: 'success' });
+    await flush();
+    expect(q('agentChatStatus').textContent).toBe('Agent(1)');
   });
 
   it('实时事件追加消息；其它 runId 的事件被忽略', async () => {
@@ -426,7 +439,7 @@ describe('agent-runner 运行中重连与实时事件', () => {
     handleAgentRunStatusEvent({ runId: 'run-1', docPath: '/ws/a.md', status: 'error' });
     await flush();
     expect((q('agentChatSendBtn') as HTMLButtonElement).disabled).toBe(false);
-    expect(q('agentChatStatus').textContent).toBe('');
+    expect(q('agentChatStatus').title).not.toContain('当前会话运行中');
     await flush();
     await flush();
     // 现状：结束后立即重载会话，实时消息（含这条错误行）随之被服务端历史取代

@@ -94,6 +94,11 @@ export async function fetchRunsBySession(sessionId: string, path: string): Promi
   return Array.isArray(data?.runs) ? data.runs : [];
 }
 
+export async function fetchAgentActivity(): Promise<number> {
+  const data = await readJsonOrThrow(await fetch('/api/agent/activity'));
+  return Number.isSafeInteger(data?.runningDocuments) && data.runningDocuments >= 0 ? data.runningDocuments : 0;
+}
+
 export async function fetchAgentSession(path: string): Promise<AgentSession | null> {
   const response = await fetch(`/api/agent/session?path=${encodeURIComponent(path)}`);
   const data = await readJsonOrThrow(response);

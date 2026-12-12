@@ -184,6 +184,12 @@ export interface RunningAgentRun {
   pid: number | null;
 }
 
+export function countRunningAgentDocuments(): number {
+  const row = getDb().query("SELECT COUNT(*) AS count FROM agent_sessions WHERE running = 1")
+    .get() as { count: number };
+  return row.count;
+}
+
 export function listRunningAgentRuns(): RunningAgentRun[] {
   const rows = getDb().query("SELECT id, doc_path, session_id, started_at, command, pid FROM agent_runs WHERE status = 'running'")
     .all() as Array<{ id: string; doc_path: string; session_id: string; started_at: number; command: string | null; pid: number | null }>;

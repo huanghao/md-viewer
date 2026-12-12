@@ -40,7 +40,7 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
   }, [open]);
 
   useLayoutEffect(() => {
-    const header = wrap.current?.closest('.agent-chat-header');
+    const header = wrap.current?.closest('.annotation-tabs');
     const sidebar = header?.closest('.annotation-sidebar');
     const popover = menu.current;
     if (!open || !header || !sidebar || !popover) return;
@@ -92,6 +92,7 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
         id="agentSessionMenuButton"
         type="button"
         title={[title, currentId, sessionStats(runs)].filter(Boolean).join('\n')}
+        aria-label={title}
         aria-expanded={open}
         onClick={() => {
           if (!open) void onRefreshSessions();
@@ -99,8 +100,9 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
           setOpen(!open);
         }}
       >
-        <span className="agent-session-title">{title}</span>
-        {currentId && <code className="agent-session-id">{currentId.slice(0, 8)}</code>}
+        {currentId
+          ? <code className="agent-session-id">{currentId.slice(0, 8)}</code>
+          : <span className="agent-session-title">{title}</span>}
         <svg className="agent-session-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
           <path d="m3 5 3 3 3-3" fill="none" stroke="currentColor" />
         </svg>

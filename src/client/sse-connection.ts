@@ -9,7 +9,7 @@ import { getDiffViewActive, refreshDiffIfActive } from './diff-view';
 import { saveSnapshot } from './api/snapshots';
 import { markWorkspaceModified, clearWorkspacePathMissing, markWorkspacePathMissing } from './workspace-state';
 import { updateStatusbarConnection } from './statusbar';
-import { handleAgentProgressEvent, handleAgentRunStatusEvent } from './agent-runner';
+import { handleAgentProgressEvent, handleAgentRunStatusEvent, refreshAgentActivity } from './agent-runner';
 
 export interface SSEDeps {
   onFileLoaded: (data: FileData, focus?: boolean) => Promise<void>;
@@ -114,6 +114,7 @@ export function connectSSE(isReconnect = false) {
   const eventSource = new EventSource('/api/events');
 
   eventSource.addEventListener('connected', async () => {
+    void refreshAgentActivity();
     // 连接成功，重置重连计数器
     if (sseRetryCount > 0) {
       sseRetryCount = 0;

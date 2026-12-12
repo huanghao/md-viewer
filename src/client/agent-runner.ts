@@ -1,6 +1,7 @@
 import { state } from './state';
 import {
   fetchAgentSession,
+  fetchAgentActivity,
   fetchRunsBySession,
   fetchDocumentAgentSessions,
   linkAgentSession,
@@ -8,6 +9,7 @@ import {
 } from './api/agent';
 import { showError, showSuccess } from './ui/toast';
 import { hydrateAnnotationsFromRemote } from './annotation/persistence';
+import { panelLayoutStore } from './agent/panel-layout-store';
 import { agentStore } from './agent/store';
 import { mountAgentViews } from './agent/mount';
 
@@ -77,6 +79,18 @@ async function linkAgentSessionById(sessionId: string): Promise<boolean> {
   }
 }
 
+let activityToken = 0;
+
+export async function refreshAgentActivity(): Promise<void> {
+  const token = ++activityToken;
+  try {
+    const count = await fetchAgentActivity();
+    if (token === activityToken) panelLayoutStore.setRunningDocuments(count);
+  } catch (error) {
+    console.error('读取 Agent 运行数失败', error);
+  }
+}
+
 function refreshLocalConversation(): void {
   const { docPath, localBackend, running, loading } = S();
   if (docPath && localBackend && !running && !loading) void reloadConversation(docPath);
@@ -85,6 +99,7 @@ function refreshLocalConversation(): void {
 export function initAgentRunner(): void {
   window.removeEventListener('focus', refreshLocalConversation);
   window.addEventListener('focus', refreshLocalConversation);
+  void refreshAgentActivity();
   mountAgentViews({
     onNewSession: createNewAgentSession,
     onLinkSession: linkAgentSessionById,
@@ -113,7 +128,8 @@ export function handleAgentProgressEvent(data: { runId: string; docPath: string;
 }
 
 export function handleAgentRunStatusEvent(data: { runId: string; docPath: string; status: string; usage?: any }): void {
-  if (data.runId !== S().runId) return;
+  void refreshAgentActivity();
+  if (data.status === 'running' || data.runId !== S().runId) return;
   // 成功态由 run 分隔条 / 统计条展示；不再额外插入一条“完成”消息，占用一行。
   agentStore.dispatch({ type: 'runFinished', ok: data.status === 'success', now: Date.now() });
   // agent 处理批注会通过 CLI 往库里写回复，运行结束后刷新当前文档的评论

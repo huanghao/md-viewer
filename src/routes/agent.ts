@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import {
   handleGetAgentSession,
+  handleGetAgentActivity,
   handleGetRunsBySession,
   handleLinkAgentSession,
   handleListAgentBackends,
@@ -19,6 +20,7 @@ export function registerAgentRoutes(app: Hono): void {
   app.get("/api/agent/pi-models", handleListPiModels);
   app.get("/api/agent/pi-providers", handleListPiProviders);
   app.get("/api/agent/runs/by-session", handleGetRunsBySession);
+  app.get("/api/agent/activity", handleGetAgentActivity);
   app.get("/api/agent/session", handleGetAgentSession);
   app.get("/api/agent/sessions", handleListWorkspaceAgentSessions);
   app.post("/api/agent/session/link", handleLinkAgentSession);

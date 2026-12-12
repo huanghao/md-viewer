@@ -10,6 +10,7 @@ import {
   finishAgentRun,
   resolveDocumentAgentSession,
   createDocumentAgentSession,
+  countRunningAgentDocuments,
   getAgentSession,
   getAgentSessionContext,
   getAgentSessionOrigin,
@@ -172,6 +173,7 @@ export async function handleStartAgentRun(c: Context) {
   }
 
   setAgentRunPid(runId, proc.pid);
+  broadcastEvent({ type: "agent-run-status", runId, docPath, status: "running" });
   const ctx = { runId, docPath, sessionId, initialPrompt: customPrompt };
   if (backendName === "pi") void streamPiAgentRun(proc, ctx);
   else void streamAgentRun(proc, ctx, backendName === "codex");
@@ -406,6 +408,10 @@ export function handleAgentEventLine(line: string, runId: string, docPath: strin
   markAgentIdle(docPath);
   broadcastEvent({ type: "agent-run-status", runId, docPath, status, usage });
   return true;
+}
+
+export function handleGetAgentActivity(c: Context) {
+  return c.json({ runningDocuments: countRunningAgentDocuments() });
 }
 
 export function handleGetAgentSession(c: Context) {

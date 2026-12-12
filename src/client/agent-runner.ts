@@ -77,7 +77,14 @@ async function linkAgentSessionById(sessionId: string): Promise<boolean> {
   }
 }
 
+function refreshLocalConversation(): void {
+  const { docPath, localBackend, running, loading } = S();
+  if (docPath && localBackend && !running && !loading) void reloadConversation(docPath);
+}
+
 export function initAgentRunner(): void {
+  window.removeEventListener('focus', refreshLocalConversation);
+  window.addEventListener('focus', refreshLocalConversation);
   mountAgentViews({
     onNewSession: createNewAgentSession,
     onLinkSession: linkAgentSessionById,

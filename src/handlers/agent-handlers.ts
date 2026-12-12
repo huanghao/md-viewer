@@ -15,6 +15,7 @@ import {
   getAgentSessionOrigin,
   listRecentDocumentSessions,
   getRunsBySession,
+  mergeLocalAgentRuns,
   insertAgentRun,
   listAgentSessionsForWorkspace,
   markAgentIdle,
@@ -462,13 +463,5 @@ export async function handleGetRunsBySession(c: Context) {
     return c.json({ error: "当前文档未关联该会话" }, 404);
   }
   const local = getLocalAgentSession(sessionId);
-  if (!local) return c.json({ runs });
-  const cutoff = runs[0]?.startedAt ?? Infinity;
-  const transcript = local.transcript.filter((message) => message.timestamp < cutoff);
-  if (transcript.length) runs.unshift({
-    id: `local-${sessionId}`, docPath, sessionId, workspacePath: local.cwd,
-    command: "[]", status: "success", startedAt: transcript[0].timestamp,
-    finishedAt: transcript.at(-1)!.timestamp, usage: {}, error: null, transcript,
-  });
-  return c.json({ runs });
+  return c.json({ runs: local ? mergeLocalAgentRuns(runs, local, docPath) : runs });
 }

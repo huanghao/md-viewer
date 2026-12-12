@@ -165,6 +165,23 @@ describe('agent-runner 加载与渲染', () => {
   });
 });
 
+it('从终端返回页面时重新读取本机会话', async () => {
+  route('/api/agent/codex-models', { models: [] });
+  route('/api/agent/session?', { session: {
+    docPath: '/ws/a.md', sessionId: 'focus-session', localBackend: 'codex',
+    running: false, runId: null, updatedAt: 1,
+  } });
+  await onAgentTabActivated('/ws/a.md');
+  await flush();
+
+  route('/api/agent/runs/by-session', { runs: [run({
+    transcript: [{ kind: 'text', text: '刚在终端完成', timestamp: 10 }],
+  })] });
+  window.dispatchEvent(new Event('focus'));
+  await flush();
+  expect(q('agentChatMessages').textContent).toContain('刚在终端完成');
+});
+
 it('在上下和双标签之间切换，保留 Agent 草稿并记住首选布局', async () => {
   await flush();
   const sidebar = document.querySelector<HTMLElement>('.annotation-sidebar')!;

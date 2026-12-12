@@ -23,6 +23,7 @@ export interface AgentTranscriptMsg {
 }
 
 export interface AgentRun {
+  source?: "local";
   id: string;
   docPath: string;
   sessionId: string;
@@ -144,5 +145,6 @@ export async function fetchPiProviders(): Promise<string[]> {
 
 export async function fetchCodexModels(): Promise<Array<{ id: string; label: string }>> {
   const data = await readJsonOrThrow(await fetch('/api/agent/codex-models'));
+  if (!Array.isArray(data?.models)) throw new Error('Codex 模型目录格式无效');
   return data.models;
 }

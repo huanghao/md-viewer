@@ -89,6 +89,7 @@ function RunDivider({ run }: { run: AgentRun }) {
     const executable = JSON.parse(run.command || '[]')[0];
     if (typeof executable === 'string') cmd = executable;
   } catch { /* 非 JSON 命令不展示 */ }
+  if (run.source === 'local') return <div className="agent-run-divider" title={started.toLocaleString()}>{time} · 本机会话记录</div>;
   const engine = run.usage.model || cmd.split('/').pop();
   return <div className="agent-run-divider" title={[started.toLocaleString(), duration, engine].filter(Boolean).join(' · ')}>
     {[time, duration, engine].filter(Boolean).join(' · ')}

@@ -2,7 +2,7 @@ import { basename, dirname } from "path";
 import { randomUUID } from "crypto";
 import { existsSync } from "fs";
 import { getDb } from "./annotation-db.ts";
-import { getLocalAgentSession, listLocalAgentSessions, type LocalAgentBackend } from "./local-agent-sessions.ts";
+import { getLocalAgentSession, listLocalAgentSessions, type LocalAgentBackend, type LocalAgentSession } from "./local-agent-sessions.ts";
 import { normalizeDocPath } from "./annotation-storage.ts";
 
 export interface AgentSession {
@@ -441,6 +441,7 @@ export interface AgentTranscriptMsg {
 }
 
 export interface AgentRun {
+  source?: "local";
   id: string;
   docPath: string;
   sessionId: string;
@@ -532,7 +533,39 @@ export function getAgentSessionOrigin(sessionId: string): { command: string; doc
 /** 某个 session 的完整历史（跨文档，按发生顺序），用于连续对话视图。 */
 export function getRunsBySession(sessionId: string, limit = 200): AgentRun[] {
   const rows = getDb().query(
-    "SELECT * FROM agent_runs WHERE session_id = ? ORDER BY started_at ASC LIMIT ?"
+    "SELECT * FROM agent_runs WHERE session_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?"
   ).all(sessionId, limit) as any[];
-  return rows.map(rowToRun);
+  return rows.reverse().map(rowToRun);
+}
+
+/** 将 CLI 消息按发生时间放到 MDV 运行之间。启动失败的运行没有捕获 CLI 历史。 */
+export function mergeLocalAgentRuns(runs: AgentRun[], local: LocalAgentSession, docPath: string): AgentRun[] {
+  const result: AgentRun[] = [];
+  const messages = [...local.transcript].sort((a, b) => a.timestamp - b.timestamp);
+  let index = 0;
+  const appendBefore = (timestamp: number) => {
+    const from = index;
+    while (index < messages.length && messages[index].timestamp < timestamp) index++;
+    if (from === index) return;
+    const transcript = messages.slice(from, index);
+    const startedAt = transcript[0].timestamp;
+    result.push({
+      id: `local-${local.sessionId}-${startedAt}-${from}`,
+      source: "local", docPath, sessionId: local.sessionId, workspacePath: local.cwd, command: "[]",
+      status: "success", startedAt, finishedAt: transcript.at(-1)!.timestamp,
+      usage: {}, error: null, transcript,
+    });
+  };
+
+  for (const run of runs) {
+    appendBefore(run.startedAt);
+    result.push(run);
+    const captured = run.status === "running" || run.transcript.some((message) => message.kind === "text");
+    if (captured) {
+      const end = run.finishedAt ?? Infinity;
+      while (index < messages.length && messages[index].timestamp <= end) index++;
+    }
+  }
+  appendBefore(Infinity);
+  return result;
 }

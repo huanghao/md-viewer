@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
 import { listLocalAgentSessions, parseLocalAgentSession } from "../../src/local-agent-sessions";
+import { mergeLocalAgentRuns, type AgentRun } from "../../src/agent-storage";
 import { codexEventAsStreamJson } from "../../src/handlers/agent-handlers";
 
 const id = "77234831-f1e1-4264-ae42-a2bbcb7db932";
@@ -81,4 +82,26 @@ it("uses explicit document paths from a successful commit in the session", () =>
   };
   const session = parseLocalAgentSession([metadata, user, command].map((record) => JSON.stringify(record)), "codex", 1000)!;
   expect([...session.editedPaths]).toEqual(["/tmp/project/行业说明.md"]);
+});
+
+it("keeps CLI messages around a failed MDV resume and avoids duplicating captured runs", () => {
+  const local = parseLocalAgentSession([metadata, user].map((record) => JSON.stringify(record)), "codex", 0)!;
+  const reply = (text: string, timestamp: number) => ({ kind: "text" as const, text, timestamp });
+  local.transcript = [
+    reply("旧终端回复", 5), reply("新的终端回复", 25), reply("MDV 答复", 35), reply("终端最后一轮", 60),
+  ];
+  const base: Pick<AgentRun, "sessionId" | "docPath" | "workspacePath" | "command" | "usage"> = {
+    sessionId: id, docPath: "/tmp/project/a.md", workspacePath: null, command: "[]", usage: {},
+  };
+  const runs: AgentRun[] = [
+    { ...base, id: "locked", status: "error", startedAt: 10, finishedAt: 15, error: "active writer", transcript: [] },
+    { ...base, id: "resumed", status: "success", startedAt: 30, finishedAt: 40, error: null, transcript: [reply("MDV 答复", 36)] },
+  ];
+  const merged = mergeLocalAgentRuns(runs, local, base.docPath);
+  expect(merged.map((run) => [run.startedAt, run.status])).toEqual([
+    [5, "success"], [10, "error"], [25, "success"], [30, "success"], [60, "success"],
+  ]);
+  expect(merged.flatMap((run) => run.transcript.map((message) => message.text))).toEqual([
+    "旧终端回复", "新的终端回复", "MDV 答复", "终端最后一轮",
+  ]);
 });

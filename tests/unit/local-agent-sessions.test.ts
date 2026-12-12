@@ -63,3 +63,15 @@ it("converts native Codex CLI messages and reports turn failure reasons", () => 
   expect(JSON.parse(codexEventAsStreamJson('{"type":"turn.failed","error":{"message":"session missing"}}')!))
     .toEqual({ type: "result", is_error: true, result: "session missing" });
 });
+
+it("uses explicit document paths from a successful commit in the session", () => {
+  const command = {
+    type: "event_msg", payload: { type: "item_completed", item: {
+      type: "CommandExecution", status: "completed", exit_code: 0,
+      command: ["sh", "-lc", "git add -- '行业说明.md'\ngit commit -m '更新说明'"],
+      aggregated_output: "[main 7ea2952] 更新说明",
+    } },
+  };
+  const session = parseLocalAgentSession([metadata, user, command].map((record) => JSON.stringify(record)), "codex", 1000)!;
+  expect([...session.editedPaths]).toEqual(["/tmp/project/行业说明.md"]);
+});

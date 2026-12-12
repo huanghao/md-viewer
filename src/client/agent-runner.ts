@@ -83,7 +83,11 @@ export function initAgentRunner(): void {
     onLinkSession: linkAgentSessionById,
     onRefreshSessions: async () => {
       const path = S().docPath;
-      if (!path) return;
+      if (!path || S().loading) return;
+      if (!S().sessionId) {
+        await reloadConversation(path);
+        return;
+      }
       try {
         const sessions = await fetchDocumentAgentSessions(path);
         if (path === S().docPath) agentStore.dispatch({ type: 'sessionsRefreshed', sessions });

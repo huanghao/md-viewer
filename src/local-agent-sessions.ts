@@ -43,16 +43,24 @@ function addCodexEdits(record: any, paths: Set<string>, cwd: string) {
   if (record.type === "event_msg" && payload?.type === "item_completed" && item?.type === "CommandExecution"
     && item.status === "completed" && item.exit_code === 0) {
     const command = Array.isArray(item.command) ? item.command.at(-1) : item.command;
-    // 只从已成功的 cat 重定向提取明确的写入目标，不把命令中读到的路径当成写入。
     if (typeof command === "string") {
+      let commandCwd = typeof item.cwd === "string" ? item.cwd : cwd;
+      if (commandCwd.startsWith("file:")) {
+        try { commandCwd = fileURLToPath(commandCwd); } catch { return; }
+      }
       const target = command.match(/^\s*cat[ \t]+>{1,2}[ \t]*(?:"([^"]+)"|'([^']+)'|([^\s<>&|;]+))/);
       const path = target && (target[1] ?? target[2] ?? target[3]);
-      if (path && !/[$`~*?]/.test(path)) {
-        let commandCwd = typeof item.cwd === "string" ? item.cwd : cwd;
-        if (commandCwd.startsWith("file:")) {
-          try { commandCwd = fileURLToPath(commandCwd); } catch { return; }
+      if (path && !/[$`~*?]/.test(path)) addPath(paths, commandCwd, path);
+
+      // 只认明确暂存路径、且输出确认提交成功的同一条命令。
+      if (/^git commit\b/m.test(command) && /^\[[^\r\n]+ [0-9a-f]{7,40}\]/m.test(item.aggregated_output ?? "")) {
+        const staged = command.match(/^git add -- ([^\r\n;&|]+)/m)?.[1] ?? "";
+        for (const match of staged.matchAll(/"([^"]+)"|'([^']+)'|([^\s]+)/g)) {
+          const file = match[1] ?? match[2] ?? match[3];
+          if (/\.(?:md|markdown|mdx|html?)$/i.test(file) && !/[$`~*?]/.test(file)) {
+            addPath(paths, commandCwd, file);
+          }
         }
-        addPath(paths, commandCwd, path);
       }
     }
   }
@@ -167,7 +175,7 @@ function sampleLines(path: string, size: number): string[] {
         if (!skippingLongLine) {
           const line = joined.subarray(start, end);
           if (line.includes('"FileChange"') || line.includes('"apply_patch"')
-            || line.includes('"CommandExecution"') && line.includes('cat >')
+            || line.includes('"CommandExecution"') && (line.includes('cat >') || line.includes('git add --'))
             || (line.includes('"file_path"') || line.includes('"toolCall"')) && line.includes('"assistant"')) {
             lines.push(line.toString("utf8"));
           }

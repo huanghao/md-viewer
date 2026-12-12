@@ -506,7 +506,7 @@ describe('agent-runner 发送', () => {
 
   it('原生 Codex 会话可为同一会话指定模型', async () => {
     route('/api/agent/session?', { session: {
-      docPath: '/ws/a.md', sessionId: 's1', association: 'auto', localBackend: 'codex',
+      docPath: '/ws/a.md', sessionId: 's1', association: 'auto', localBackend: 'codex', localModel: 'previous-model',
       running: false, runId: null, updatedAt: 1,
     } });
     route('/api/agent/codex-models', { models: [{ id: 'local-model', label: '本机模型' }] });
@@ -515,6 +515,7 @@ describe('agent-runner 发送', () => {
     const select = q('agentModelInput') as HTMLSelectElement;
     expect(select.disabled).toBe(false);
     expect(select.value).toBe('');
+    expect(select.options[0].textContent).toBe('previous-model（上轮）');
     select.value = 'local-model';
     select.dispatchEvent(new (window as any).Event('change', { bubbles: true }));
     await flush();

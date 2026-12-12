@@ -11,6 +11,7 @@ export interface LocalAgentSession {
   backend: LocalAgentBackend;
   cwd: string;
   provider?: string;
+  model?: string;
   updatedAt: number;
   firstPrompt: string | null;
   transcript: AgentTranscriptMsg[];
@@ -76,6 +77,7 @@ export function parseLocalAgentSession(lines: string[], backend: LocalAgentBacke
   let sessionId = "";
   let cwd = "";
   let provider: string | undefined;
+  let model: string | undefined;
   let firstPrompt: string | null = null;
   const transcript: AgentTranscriptMsg[] = [];
   const editedPaths = new Set<string>();
@@ -91,7 +93,17 @@ export function parseLocalAgentSession(lines: string[], backend: LocalAgentBacke
     if (backend !== "claude" && typeof meta?.id === "string") sessionId ||= meta.id;
     cwd ||= typeof meta?.cwd === "string" ? meta.cwd : "";
     if (!cwd) continue;
-    if (backend === "pi" && record.type === "model_change" && typeof record.provider === "string") provider = record.provider;
+    if (backend === "codex" && record.type === "turn_context" && typeof payload?.model === "string") {
+      model = payload.model;
+    }
+    if (backend === "claude" && record.type === "assistant" && !record.isSidechain
+      && typeof record.message?.model === "string" && !record.message.model.startsWith("<")) {
+      model = record.message.model;
+    }
+    if (backend === "pi" && record.type === "model_change") {
+      if (typeof record.provider === "string") provider = record.provider;
+      if (typeof record.modelId === "string") model = record.modelId;
+    }
 
     if (backend === "codex") addCodexEdits(record, editedPaths, cwd);
 
@@ -132,7 +144,7 @@ export function parseLocalAgentSession(lines: string[], backend: LocalAgentBacke
     if (transcript.length > 30) transcript.shift();
   }
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sessionId) || !cwd || !firstPrompt) return null;
-  return { sessionId, backend, cwd, provider, updatedAt, firstPrompt, transcript, editedPaths, mentionedPaths };
+  return { sessionId, backend, cwd, provider, model, updatedAt, firstPrompt, transcript, editedPaths, mentionedPaths };
 }
 
 function jsonlFiles(dir: string, depth: number): string[] {
@@ -174,7 +186,7 @@ function sampleLines(path: string, size: number): string[] {
       for (let end = joined.indexOf(10); end >= 0; end = joined.indexOf(10, start)) {
         if (!skippingLongLine) {
           const line = joined.subarray(start, end);
-          if (line.includes('"FileChange"') || line.includes('"apply_patch"')
+          if (line.includes('"turn_context"') || line.includes('"model_change"') || line.includes('"FileChange"') || line.includes('"apply_patch"')
             || line.includes('"CommandExecution"') && (line.includes('cat >') || line.includes('git add --'))
             || (line.includes('"file_path"') || line.includes('"toolCall"')) && line.includes('"assistant"')) {
             lines.push(line.toString("utf8"));

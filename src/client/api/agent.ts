@@ -42,6 +42,7 @@ export interface AgentSession {
   association?: "auto";
   localBackend?: "claude" | "codex" | "pi";
   localProvider?: string;
+  localModel?: string;
   running: boolean;
   runId: string | null;
   updatedAt: number;

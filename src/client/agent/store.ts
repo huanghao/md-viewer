@@ -12,6 +12,7 @@ export interface AgentState {
   association?: "auto";
   localBackend?: AgentSession["localBackend"];
   localProvider?: string;
+  localModel?: string;
   /** 当前正在跑的 run；SSE 事件只认这个 id */
   runId: string | null;
   /** 本页面收到的实时消息（当前 run） */
@@ -112,7 +113,7 @@ export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
         : runId === s.runId && s.live.length > 0
           ? s.live
           : [{ kind: 'result' as const, text: RECONNECT_PLACEHOLDER, timestamp: a.now }];
-      return { ...s, sessionId: a.session?.sessionId ?? null, association: a.session?.association, localBackend: a.session?.localBackend, localProvider: a.session?.localProvider, runId, live };
+      return { ...s, sessionId: a.session?.sessionId ?? null, association: a.session?.association, localBackend: a.session?.localBackend, localProvider: a.session?.localProvider, localModel: a.session?.localModel, runId, live };
     }
     case 'loaded':
       return {

@@ -36,6 +36,13 @@ it("recognizes completed shell redirection without treating reads as edits", () 
   expect([...session.editedPaths]).toEqual(["/tmp/project/行业体量浏览器.html"]);
 });
 
+it("reports the latest recorded Codex model for a session", () => {
+  const old = { type: "turn_context", payload: { model: "previous-model" } };
+  const recent = { type: "turn_context", payload: { model: "current-model" } };
+  const session = parseLocalAgentSession([metadata, user, old, recent].map((record) => JSON.stringify(record)), "codex", 1000)!;
+  expect(session.model).toBe("current-model");
+});
+
 let temp = "";
 const oldRoot = process.env.CODEX_HOME;
 afterEach(() => {

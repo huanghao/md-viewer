@@ -11,6 +11,7 @@ export interface AgentSession {
   association?: "auto";
   localBackend?: LocalAgentBackend;
   localProvider?: string;
+  localModel?: string;
   running: boolean;
   runId: string | null;
   updatedAt: number;
@@ -374,7 +375,7 @@ export function resolveDocumentAgentSession(path: string, workspace: string | nu
   if (!session) return null;
   const local = getLocalAgentSession(session.sessionId);
   const runId = getRunningRunIdForSession(session.sessionId);
-  return { ...session, localBackend: local?.backend, localProvider: local?.provider, running: !!runId, runId };
+  return { ...session, localBackend: local?.backend, localProvider: local?.provider, localModel: local?.model, running: !!runId, runId };
 }
 
 export function getAgentSessionContext(sessionId: string): string | null {

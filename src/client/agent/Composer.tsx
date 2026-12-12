@@ -36,6 +36,7 @@ export function Composer() {
   const docPath = useAgentState((s) => s.docPath);
   const running = useAgentState((s) => s.running || s.loading);
   const localBackend = useAgentState((s) => s.localBackend);
+  const localModel = useAgentState((s) => s.localModel);
   const localProvider = useAgentState((s) => s.localProvider);
   const sessionEngine = AGENT_ENGINES.find((option) =>
     option.backend === localBackend && option.provider === localProvider);
@@ -47,6 +48,7 @@ export function Composer() {
   const [catalogError, setCatalogError] = useState('');
   const [modelOverride, setModelOverride] = useState<{ sessionId: string | null; model: string }>();
   const codexModel = modelOverride?.sessionId === sessionId ? modelOverride?.model ?? '' : '';
+  const lastCodexModel = codexModels.find((model) => model.id === localModel)?.label ?? localModel;
 
   useEffect(() => {
     if (localBackend !== 'codex') return;
@@ -197,15 +199,15 @@ export function Composer() {
             <span className="agent-session-meta">Codex CLI</span>
             <select className="agent-chat-select agent-model-select" id="agentModelInput" aria-label="Codex 模型"
               value={codexModel} disabled={!codexModels.length}
-              title={catalogError || '本轮使用的模型'}
+              title={catalogError || (codexModel ? '本轮指定的模型' : localModel ? `会话默认 · 最近记录 ${localModel}` : '会话默认 · 暂无模型记录')}
               onChange={(event) => setModelOverride({ sessionId, model: event.target.value })}>
-              <option value="">会话默认</option>
+              <option value="">{lastCodexModel ? `${lastCodexModel}（上轮）` : '会话默认'}</option>
               {codexModel && !codexModels.some((model) => model.id === codexModel) &&
                 <option value={codexModel} disabled>{codexModel}（不可用）</option>}
               {codexModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
             </select>
           </div>
-        ) : nativeEngine ? <span className="agent-session-meta">{nativeEngine.label} · 会话模型</span> : <div className="agent-model-controls">
+        ) : nativeEngine ? <span className="agent-session-meta">{nativeEngine.label} · {localModel || '会话默认'}</span> : <div className="agent-model-controls">
           <select className="agent-chat-select agent-engine-select" id="agentEngineSelect" title="Engine" value={engine.engineId} disabled={!!sessionEngine} onChange={(e) => engine.setEngine(e.target.value)}>
             {engine.engines.map((e) => (
               <option key={e.id} value={e.id} disabled={!e.available}>{e.label}{e.available ? '' : '（不可用）'}</option>

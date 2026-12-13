@@ -47,9 +47,15 @@ export function ReadingControl({ path }: { path: string }) {
 export function ReadingList({ openFile }: { openFile: (path: string) => Promise<unknown> }) {
   const { items } = useSyncExternalStore(readingListStore.subscribe, readingListStore.getState);
   const panel = useRef<HTMLDetailsElement>(null);
-  const [showRead, setShowRead] = useState(false);
+  const [status, setStatus] = useState<'unread' | 'read'>('unread');
+  const [page, setPage] = useState(0);
   const unread = items.filter((item) => item.status === 'unread');
-  const visible = showRead ? items.filter((item) => item.status === 'read') : unread;
+  const read = items.filter((item) => item.status === 'read');
+  const selectedItems = status === 'read' ? read : unread;
+  const pageSize = 20;
+  const pageCount = Math.max(1, Math.ceil(selectedItems.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = selectedItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
   useEffect(() => {
     const refresh = () => void readingListStore.refresh();
@@ -75,10 +81,12 @@ export function ReadingList({ openFile }: { openFile: (path: string) => Promise<
       {unread.length > 0 && <span className="reading-count">{unread.length}</span>}
     </summary>
     <div className="reading-list-popover">
-
-    <button type="button" className="reading-filter" aria-pressed={showRead} onClick={() => setShowRead(!showRead)}>
-      {showRead ? '查看待读' : '查看已读'}
-    </button>
+    <div className="reading-tabs" role="tablist" aria-label="阅读状态">
+      <button type="button" role="tab" aria-selected={status === 'unread'} className={status === 'unread' ? 'active' : ''}
+        onClick={() => { setStatus('unread'); setPage(0); }}>待读 <span>{unread.length}</span></button>
+      <button type="button" role="tab" aria-selected={status === 'read'} className={status === 'read' ? 'active' : ''}
+        onClick={() => { setStatus('read'); setPage(0); }}>已读 <span>{read.length}</span></button>
+    </div>
     {visible.length ? <ul>{visible.map((item) => <li key={item.path}>
       <button type="button" className="reading-document" title={item.path} onClick={() => { if (panel.current) panel.current.open = false; void openFile(item.path); }}>
         {item.title}
@@ -86,7 +94,12 @@ export function ReadingList({ openFile }: { openFile: (path: string) => Promise<
       {item.sourcePath && <button type="button" className="reading-source" title={item.sourcePath}
         onClick={() => void openFile(item.sourcePath!)}>来源{item.sourceSerial ? `批注 #${item.sourceSerial}` : '文档'}</button>}
       <div className="reading-item-actions"><ReadingActions item={item} /></div>
-    </li>)}</ul> : <p>{showRead ? '暂无已读文档' : '暂无待读文档'}</p>}
+    </li>)}</ul> : <p>{status === 'read' ? '暂无已读文档' : '暂无待读文档'}</p>}
+    {selectedItems.length > pageSize && <div className="reading-pagination">
+      <span>{currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, selectedItems.length)} / {selectedItems.length}</span>
+      <button type="button" disabled={currentPage === 0} aria-label="上一页" onClick={() => setPage(currentPage - 1)}>‹</button>
+      <button type="button" disabled={currentPage >= pageCount - 1} aria-label="下一页" onClick={() => setPage(currentPage + 1)}>›</button>
+    </div>}
     </div>
   </details>;
 }

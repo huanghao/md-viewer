@@ -47,6 +47,8 @@ export interface AgentSession {
   running: boolean;
   runId: string | null;
   updatedAt: number;
+  runningStartedAt?: number;
+  runningDocPath?: string;
 }
 
 export interface AgentSessionSummary {

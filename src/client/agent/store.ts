@@ -25,6 +25,8 @@ export interface AgentState {
   /** 发送按钮禁用 + 状态栏计时。发送瞬间 runId 还没返回，所以单独一个标志 */
   running: boolean;
   runningSince: number;
+  /** session 共享运行时，记录真正发起该 run 的文档 */
+  runningDocPath: string | null;
 }
 
 export const initialAgentState: AgentState = {
@@ -37,6 +39,7 @@ export const initialAgentState: AgentState = {
   loading: false,
   running: false,
   runningSince: 0,
+  runningDocPath: null,
 };
 
 export type AgentAction =
@@ -114,7 +117,19 @@ export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
         : runId === s.runId && s.live.length > 0
           ? s.live
           : [{ kind: 'result' as const, text: RECONNECT_PLACEHOLDER, timestamp: a.now }];
-      return { ...s, sessionId: a.session?.sessionId ?? null, association: a.session?.association, localBackend: a.session?.localBackend, localProvider: a.session?.localProvider, localModel: a.session?.localModel, runId, live };
+      return {
+        ...s,
+        sessionId: a.session?.sessionId ?? null,
+        association: a.session?.association,
+        localBackend: a.session?.localBackend,
+        localProvider: a.session?.localProvider,
+        localModel: a.session?.localModel,
+        runId,
+        running: !!runId,
+        runningSince: runId ? (a.session?.runningStartedAt ?? a.session?.updatedAt ?? a.now) : 0,
+        runningDocPath: runId ? a.session?.runningDocPath ?? null : null,
+        live,
+      };
     }
     case 'loaded':
       return {
@@ -125,16 +140,16 @@ export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
         sessions: a.sessions,
         loading: false,
         running: !!s.runId,
-        runningSince: s.runId ? (a.updatedAt ?? a.now) : s.runningSince,
+        runningSince: s.runId ? (s.runningSince || a.updatedAt || a.now) : 0,
       };
     case 'runSnapshot':
       return { ...s, live: a.transcript };
     case 'sent':
-      return { ...s, live: [...s.live, { kind: 'user', text: a.text, timestamp: a.now }], running: true, runningSince: a.now };
+      return { ...s, live: [...s.live, { kind: 'user', text: a.text, timestamp: a.now }], running: true, runningSince: a.now, runningDocPath: s.docPath };
     case 'runStarted':
       return { ...s, runId: a.runId, sessionId: a.sessionId };
     case 'startFailed':
-      return { ...s, running: false, live: [...s.live, { kind: 'error', text: a.text, timestamp: a.now }] };
+      return { ...s, running: false, runningSince: 0, runningDocPath: null, live: [...s.live, { kind: 'error', text: a.text, timestamp: a.now }] };
     case 'progress': {
       const added = messagesFromProgressEvent(a.event, a.now);
       return added.length ? { ...s, live: [...s.live, ...added] } : s;
@@ -144,6 +159,8 @@ export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
         ...s,
         runId: null,
         running: false,
+        runningSince: 0,
+        runningDocPath: null,
         live: a.ok ? s.live : [...s.live, { kind: 'error', text: '✗ Agent 运行出错', timestamp: a.now }],
       };
   }

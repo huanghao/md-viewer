@@ -17,6 +17,7 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
   const association = useAgentState((s) => s.association);
   const loading = useAgentState((s) => s.loading);
   const running = useAgentState((s) => s.running);
+  const runningDocPath = useAgentState((s) => s.runningDocPath);
   const path = useAgentState((s) => s.docPath);
   const runs = useAgentState((s) => s.pastRuns);
   const canCarry = runs.some((run) =>
@@ -68,7 +69,8 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
   const title = loading ? '加载会话…' : currentId
     ? `${association === 'auto' ? '自动关联' : '当前会话'} · ${current ? label(current) : path?.split('/').pop() ?? '文档'}`
     : '未匹配到会话';
-  const disabled = loading || running || busy || !path;
+  const currentDocRunning = running && (!runningDocPath || runningDocPath === path);
+  const disabled = loading || currentDocRunning || busy || !path;
 
   const saveName = (sessionId: string) => {
     if (!editor.current) return;
@@ -107,7 +109,7 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
           {currentId && <code className="agent-session-id">{currentId.slice(0, 8)}</code>}
         </button>
         <button type="button" id="agentNewSessionBtn" className="agent-toolbar-icon-btn agent-session-new"
-          aria-label="新建会话" title={running ? 'Agent 运行中，结束后可新建会话' : '新建会话'}
+          aria-label="新建会话" title={currentDocRunning ? '当前文档的 Agent 运行中，结束后可新建会话' : '新建会话'}
           disabled={disabled} onClick={() => void run(() => onNewSession())}>＋</button>
       </div>
       {open && (

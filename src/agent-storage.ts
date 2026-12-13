@@ -72,11 +72,25 @@ function putWorkspaceSessionId(workspacePath: string, sessionId: string): void {
   `).run(workspacePath, sessionId, Date.now());
 }
 
+interface RunningSessionRun {
+  id: string;
+  docPath: string;
+  startedAt: number;
+}
+
+/** session 当前正在运行的 run（可能由关联到同一 session 的另一个文档发起）。 */
+function getRunningAgentRunForSession(sessionId: string): RunningSessionRun | null {
+  const row = getDb().query(`
+    SELECT id, doc_path AS docPath, started_at AS startedAt
+    FROM agent_runs WHERE session_id = ? AND status = 'running'
+    ORDER BY started_at DESC LIMIT 1
+  `).get(sessionId) as RunningSessionRun | null;
+  return row ?? null;
+}
+
 /** 该 session 当前正在运行的 run id（任意文档发起的都算）。 */
 function getRunningRunIdForSession(sessionId: string): string | null {
-  const row = getDb().query("SELECT run_id FROM agent_sessions WHERE session_id = ? AND running = 1 LIMIT 1")
-    .get(sessionId) as { run_id: string | null } | null;
-  return row?.run_id ?? null;
+  return getRunningAgentRunForSession(sessionId)?.id ?? null;
 }
 
 /** 该 session 是否有任意文档正在运行（同一 session 并发 --resume 会写坏 jsonl，所以锁在 session 级）。 */
@@ -380,8 +394,17 @@ export function resolveDocumentAgentSession(path: string, workspace: string | nu
   }
   if (!session) return null;
   const local = getLocalAgentSession(session.sessionId);
-  const runId = getRunningRunIdForSession(session.sessionId);
-  return { ...session, localBackend: local?.backend, localProvider: local?.provider, localModel: local?.model, running: !!runId, runId };
+  const runningRun = getRunningAgentRunForSession(session.sessionId);
+  return {
+    ...session,
+    localBackend: local?.backend,
+    localProvider: local?.provider,
+    localModel: local?.model,
+    running: !!runningRun,
+    runId: runningRun?.id ?? null,
+    runningStartedAt: runningRun?.startedAt,
+    runningDocPath: runningRun?.docPath,
+  };
 }
 
 export function getAgentSessionContext(sessionId: string): string | null {

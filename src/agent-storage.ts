@@ -2,7 +2,7 @@ import { basename, dirname } from "path";
 import { randomUUID } from "crypto";
 import { existsSync } from "fs";
 import { getDb } from "./annotation-db.ts";
-import { getLocalAgentSession, listLocalAgentSessions, type LocalAgentBackend, type LocalAgentSession } from "./local-agent-sessions.ts";
+import { getLocalAgentSession, listRecentLocalAgentSessions, type LocalAgentBackend, type LocalAgentSession } from "./local-agent-sessions.ts";
 import { normalizeDocPath } from "./annotation-storage.ts";
 
 export interface AgentSession {
@@ -255,6 +255,9 @@ export interface AgentSessionSummary {
   firstPrompt: string | null;
 }
 
+const RECENT_SESSION_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const RECENT_SESSION_LIMIT = 10;
+
 /** 从保存的 CLI argv（agent_runs.command）里取出发给 agent 的 prompt，去掉 [当前文档] 前缀 */
 export function extractPromptFromCommand(command: string | null): string | null {
   if (!command) return null;
@@ -324,21 +327,24 @@ export function listAgentSessionsForWorkspace(workspacePath: string): AgentSessi
   return summaries;
 }
 
-/** 历史运行也参与候选，文档切换会话后仍可找回旧会话。 */
+/** 最近两周的运行和本地 CLI 记录参与候选；当前关联会话作为固定项保留。 */
 export function listRecentDocumentSessions(path: string, workspace: string | null): AgentSessionSummary[] {
   const scope = workspace ?? dirname(path);
   const prefix = workspaceDocPrefix(scope);
+  const cutoff = Date.now() - RECENT_SESSION_WINDOW_MS;
   const rows = getDb().query(`
     SELECT session_id, doc_path, MAX(updated_at) AS updated_at, MAX(has_run) AS has_run
     FROM (
       SELECT session_id, doc_path, updated_at, 0 AS has_run FROM agent_sessions
+      WHERE updated_at >= ? AND (doc_path = ? OR substr(doc_path, 1, length(?)) = ?)
       UNION ALL
       SELECT session_id, doc_path, COALESCE(finished_at, started_at), 1 FROM agent_runs
+      WHERE COALESCE(finished_at, started_at) >= ? AND (doc_path = ? OR substr(doc_path, 1, length(?)) = ?)
     )
-    WHERE doc_path = ? OR substr(doc_path, 1, length(?)) = ?
     GROUP BY session_id, doc_path
     ORDER BY updated_at DESC, session_id, doc_path
-  `).all(path, prefix, prefix) as Array<Pick<AgentSessionRow, "session_id" | "doc_path" | "updated_at"> & { has_run: number }>;
+  `).all(cutoff, path, prefix, prefix, cutoff, path, prefix, prefix) as
+    Array<Pick<AgentSessionRow, "session_id" | "doc_path" | "updated_at"> & { has_run: number }>;
   const sessions = new Map<string, AgentSessionSummary>();
   for (const row of rows) {
     const relevance = row.doc_path === path && row.has_run ? 2 : 0;
@@ -350,11 +356,10 @@ export function listRecentDocumentSessions(path: string, workspace: string | nul
       sessionId: row.session_id, docPaths: [row.doc_path], updatedAt: row.updated_at, firstPrompt: null, relevance,
     });
   }
-  const currentId = getAgentSession(path)?.sessionId;
-  const localSessions = listLocalAgentSessions();
-  const archivedCurrent = currentId && !localSessions.some((local) => local.sessionId === currentId)
-    ? getLocalAgentSession(currentId) : undefined;
-  for (const local of archivedCurrent ? [...localSessions, archivedCurrent] : localSessions) {
+  const currentSession = getAgentSession(path);
+  const currentId = currentSession?.sessionId;
+  const localSessions = listRecentLocalAgentSessions(cutoff, RECENT_SESSION_LIMIT);
+  for (const local of localSessions) {
     const { sessionId, cwd, backend, firstPrompt, updatedAt, editedPaths, mentionedPaths } = local;
     const relevance = editedPaths.has(path) ? 3 : mentionedPaths.has(path) ? 1 : 0;
     if (!relevance && cwd !== scope && !cwd.startsWith(prefix) && !sessions.has(sessionId)) continue;
@@ -366,17 +371,36 @@ export function listRecentDocumentSessions(path: string, workspace: string | nul
       relevance: Math.max(relevance, existing?.relevance ?? 0),
     });
   }
+  // 保留当前指向的会话，哪怕它超过两周；它不参与自动匹配，只保证当前会话仍可识别和编辑别名。
+  if (currentId && !sessions.has(currentId) && currentSession) {
+    sessions.set(currentId, {
+      sessionId: currentId,
+      docPaths: [path],
+      updatedAt: currentSession.updatedAt,
+      firstPrompt: getSessionFirstPrompt(currentId),
+      relevance: 0,
+    });
+  }
+  const candidatePool = [...sessions.values()].sort((a, b) =>
+    (b.relevance ?? 0) - (a.relevance ?? 0) || b.updatedAt - a.updatedAt).slice(0, RECENT_SESSION_LIMIT * 2);
+  const current = currentId ? sessions.get(currentId) : undefined;
+  if (current && !candidatePool.includes(current)) {
+    candidatePool.pop();
+    candidatePool.push(current);
+  }
   const filename = basename(path).toLowerCase();
-  for (const session of sessions.values()) {
+  for (const session of candidatePool) {
     session.firstPrompt ??= getSessionFirstPrompt(session.sessionId);
     session.relevance = Math.max(session.relevance ?? 0,
       !session.localBackend && session.firstPrompt?.toLowerCase().includes(filename) ? 1 : 0);
   }
-  const ranked = [...sessions.values()].sort((a, b) =>
+  const ranked = candidatePool.sort((a, b) =>
     (b.relevance ?? 0) - (a.relevance ?? 0) || b.updatedAt - a.updatedAt);
-  const recent = ranked.slice(0, 25);
-  const current = currentId ? sessions.get(currentId) : undefined;
-  if (current && !recent.includes(current)) recent.unshift(current);
+  const recent = ranked.slice(0, RECENT_SESSION_LIMIT);
+  if (current && !recent.includes(current)) {
+    if (recent.length >= RECENT_SESSION_LIMIT) recent.pop();
+    recent.unshift(current);
+  }
   return recent;
 }
 

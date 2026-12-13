@@ -215,7 +215,19 @@ function sessionRoots(): Array<[LocalAgentBackend, string, number]> {
 let catalog: LocalAgentSession[] = [];
 let expiresAt = 0;
 let activeRoots = "";
+let recentCatalog: LocalAgentSession[] = [];
+let recentExpiresAt = 0;
+let recentCatalogKey = "";
 let cached = new Map<string, { stamp: number; size: number; session: LocalAgentSession | null }>();
+const sessionPathById = new Map<string, { path: string; backend: LocalAgentBackend; stamp: number; size: number; session: LocalAgentSession }>();
+
+function parseCachedSession(backend: LocalAgentBackend, path: string, size: number, stamp: number): LocalAgentSession | null {
+  const previous = cached.get(path);
+  const session = previous?.stamp === stamp && previous.size === size
+    ? previous.session : parseLocalAgentSession(sampleLines(path, size), backend, stamp);
+  cached.set(path, { stamp, size, session });
+  return session;
+}
 
 /** 只读 session 日志，按 mtime 缓存解析结果，避免在每次换文档时重读大型日志。 */
 export function listLocalAgentSessions(): LocalAgentSession[] {
@@ -231,9 +243,7 @@ export function listLocalAgentSessions(): LocalAgentSession[] {
     } catch { return []; }
   }).sort((a, b) => b.stamp - a.stamp).slice(0, 80).flatMap(({ path, size, stamp }) => {
     try {
-      const previous = cached.get(path);
-      const session = previous?.stamp === stamp && previous.size === size
-        ? previous.session : parseLocalAgentSession(sampleLines(path, size), backend, stamp);
+      const session = parseCachedSession(backend, path, size, stamp);
       next.set(path, { stamp, size, session });
       return session ? [session] : [];
     } catch { return []; }
@@ -243,16 +253,59 @@ export function listLocalAgentSessions(): LocalAgentSession[] {
   return catalog;
 }
 
+/** 供文档自动关联使用：只读取近两周内最新的有限数量日志，避免解析整批历史会话。 */
+export function listRecentLocalAgentSessions(since: number, limit: number): LocalAgentSession[] {
+  const roots = sessionRoots();
+  const key = `${JSON.stringify(roots)}:${limit}`;
+  if (key === recentCatalogKey && Date.now() < recentExpiresAt) return recentCatalog;
+  recentCatalogKey = key;
+  const files = roots.flatMap(([backend, root, depth]) => jsonlFiles(root, depth).flatMap((path) => {
+    try {
+      const { size, mtimeMs: stamp } = statSync(path);
+      return stamp >= since ? [{ backend, path, size, stamp }] : [];
+    } catch { return []; }
+  })).sort((a, b) => b.stamp - a.stamp).slice(0, limit);
+  recentCatalog = files.flatMap(({ backend, path, size, stamp }) => {
+    try {
+      const session = parseCachedSession(backend, path, size, stamp);
+      return session ? [session] : [];
+    } catch { return []; }
+  });
+  recentExpiresAt = Date.now() + 2000;
+  return recentCatalog;
+}
+
 export function getLocalAgentSession(id: string) {
-  const recent = listLocalAgentSessions().find((session) => session.sessionId === id);
-  if (recent || !/^[0-9a-f-]{36}$/i.test(id)) return recent;
+  const recent = recentCatalog.find((session) => session.sessionId === id)
+    ?? catalog.find((session) => session.sessionId === id);
+  if (recent) return recent;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
+
+  const previous = sessionPathById.get(id);
+  if (previous) {
+    try {
+      const { size, mtimeMs: stamp } = statSync(previous.path);
+      if (stamp === previous.stamp && size === previous.size) return previous.session;
+      const session = parseCachedSession(previous.backend, previous.path, size, stamp);
+      if (session?.sessionId === id) {
+        sessionPathById.set(id, { ...previous, size, stamp, session });
+        return session;
+      }
+    } catch { /* log may have moved since the cache was filled */ }
+    sessionPathById.delete(id);
+  }
+
   for (const [backend, root, depth] of sessionRoots()) {
     const path = jsonlFiles(root, depth).find((file) => file.endsWith(`${id}.jsonl`));
     if (!path) continue;
     try {
-      const stat = statSync(path);
-      const session = parseLocalAgentSession(sampleLines(path, stat.size), backend, stat.mtimeMs);
-      if (session?.sessionId === id) return session;
+      const { size, mtimeMs: stamp } = statSync(path);
+      const session = parseCachedSession(backend, path, size, stamp);
+      if (session?.sessionId === id) {
+        sessionPathById.set(id, { path, backend, size, stamp, session });
+        if (sessionPathById.size > 500) sessionPathById.delete(sessionPathById.keys().next().value!);
+        return session;
+      }
     } catch { /* log may have moved since directory scan */ }
   }
   return undefined;

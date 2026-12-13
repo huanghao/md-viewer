@@ -18,23 +18,7 @@ import { agentStore } from '../../src/client/agent/store';
  * 断言只看 DOM 输出与发出的请求，不碰模块内部变量，换实现后应原样通过。
  */
 
-const PANEL_HTML = `
-  <div class="annotation-sidebar">
-    <div class="annotation-tabs">
-      <div id="annotationLayoutControls"></div>
-      <div id="agentChatHeader"></div>
-      <div id="annotationLayoutToggle"></div>
-    </div>
-    <div id="annotationList"></div>
-    <div id="annotationAgentSplit"></div>
-    <div id="annotationAgentTab">
-    <div id="agentChatMessages"></div>
-    <div class="agent-chat-footer">
-      <div id="agentTrayRoot"></div>
-      <div id="agentChatCompose"></div>
-    </div>
-    </div>
-  </div>`;
+const appHtml = await Bun.file(new URL('../../public/index.html', import.meta.url)).text();
 
 interface Route { match: (url: string, init?: RequestInit) => boolean; body: any }
 
@@ -78,7 +62,11 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  document.body.innerHTML = PANEL_HTML;
+  const template = document.createElement('template');
+  template.innerHTML = appHtml;
+  const sidebar = template.content.querySelector('#annotationSidebar');
+  if (!sidebar) throw new Error('Missing annotation sidebar in public/index.html');
+  document.body.replaceChildren(sidebar);
   invalidateAnnotationElementsCache();
   routes = [];
   requests = [];
@@ -358,7 +346,7 @@ describe('agent-runner 托盘', () => {
 });
 
 describe('agent-runner 运行中重连与实时事件', () => {
-  const runningSession = { docPath: '/ws/a.md', sessionId: 's1', running: true, runId: 'run-1', updatedAt: Date.now() };
+  const runningSession = { docPath: '/ws/a.md', sessionId: 's1', running: true, runId: 'run-1', runningDocPath: '/ws/a.md', updatedAt: Date.now() };
 
   it('刷新页面时发现任务在运行：显示重连占位、按钮禁用、状态栏计时', async () => {
     route('/api/agent/session?', { session: runningSession });
@@ -369,20 +357,30 @@ describe('agent-runner 运行中重连与实时事件', () => {
     expect((q('agentChatSendBtn') as HTMLButtonElement).disabled).toBe(true);
     expect(q('agentChatSendBtn').classList.contains('is-running')).toBe(true);
     expect(q('agentChatSendBtn').querySelector('.agent-run-elapsed')?.textContent).toMatch(/\d+s$/);
-    expect(q('agentChatStatus').title).toContain('当前会话运行中');
+    expect(q('agentChatStatus').textContent).toContain('本页运行');
     // 运行中的 run 不重复出现在历史里
     expect(q('agentChatMessages').querySelectorAll('.agent-run-divider').length).toBe(0);
+  });
+
+  it('同一会话在另一篇文档运行时，显示来源且不高亮', async () => {
+    route('/api/agent/session?', { session: { ...runningSession, runningDocPath: '/ws/b.md' } });
+    await onAgentTabActivated('/ws/a.md');
+    await flush();
+    const status = q('agentChatStatus');
+    expect(status.textContent).toContain('别处运行');
+    expect(status.title).toContain('b.md');
+    expect(status.classList.contains('is-running')).toBe(false);
   });
 
   it('全局计数随其他文档的运行状态更新', async () => {
     route('/api/agent/activity', { runningDocuments: 2 });
     handleAgentRunStatusEvent({ runId: 'another-run', docPath: '/ws/b.md', status: 'running' });
     await flush();
-    expect(q('agentChatStatus').textContent).toBe('Agent(2)');
+    expect(q('agentChatStatus').querySelector('.annotation-tab-count')?.textContent).toBe('(2)');
     route('/api/agent/activity', { runningDocuments: 1 });
     handleAgentRunStatusEvent({ runId: 'another-run', docPath: '/ws/b.md', status: 'success' });
     await flush();
-    expect(q('agentChatStatus').textContent).toBe('Agent(1)');
+    expect(q('agentChatStatus').querySelector('.annotation-tab-count')?.textContent).toBe('(1)');
   });
 
   it('实时事件追加消息；其它 runId 的事件被忽略', async () => {
@@ -442,7 +440,7 @@ describe('agent-runner 运行中重连与实时事件', () => {
     handleAgentRunStatusEvent({ runId: 'run-1', docPath: '/ws/a.md', status: 'error' });
     await flush();
     expect((q('agentChatSendBtn') as HTMLButtonElement).disabled).toBe(false);
-    expect(q('agentChatStatus').title).not.toContain('当前会话运行中');
+    expect(q('agentChatStatus').textContent).not.toContain('本页运行');
     await flush();
     await flush();
     // 现状：结束后立即重载会话，实时消息（含这条错误行）随之被服务端历史取代

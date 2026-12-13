@@ -172,14 +172,16 @@ export function resetWorkspaceAgentSession(workspacePath: string): string | null
 
 /** 尝试把某文档标记为"运行中"，成功返回 true；已在运行中则返回 false（并发锁）。 */
 export function tryMarkAgentRunning(docPath: string, runId: string): boolean {
-  const path = normalizeDocPath(docPath);
-  const existing = getAgentSession(path);
-  if (existing?.running) return false;
-  if (existing && isAgentSessionRunning(existing.sessionId)) return false;
-  getDb().query(
-    "UPDATE agent_sessions SET running = 1, run_id = ?, updated_at = ? WHERE doc_path = ?"
-  ).run(runId, Date.now(), path);
-  return true;
+  const result = getDb().query(`
+    UPDATE agent_sessions AS target
+    SET running = 1, run_id = ?, updated_at = ?
+    WHERE target.doc_path = ?
+      AND NOT EXISTS (
+        SELECT 1 FROM agent_sessions AS active
+        WHERE active.session_id = target.session_id AND active.running = 1
+      )
+  `).run(runId, Date.now(), normalizeDocPath(docPath));
+  return result.changes === 1;
 }
 
 export function markAgentIdle(docPath: string): void {

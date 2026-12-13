@@ -166,9 +166,11 @@ describe("workspace 级默认 session", () => {
   });
 
   it("同 session 下一个文档在跑时，另一个文档不能并发运行，也不能切换会话", () => {
-    ensureAgentSessionId(`${ws}/a.md`, undefined, ws);
+    const sessionId = ensureAgentSessionId(`${ws}/a.md`, undefined, ws);
+    expect(tryMarkAgentRunning(`${ws}/missing.md`, "missing-run")).toBe(false);
     ensureAgentSessionId(`${ws}/b.md`, undefined, ws);
     expect(tryMarkAgentRunning(`${ws}/a.md`, "run-1")).toBe(true);
+    insertAgentRun({ id: "run-1", docPath: `${ws}/a.md`, sessionId, workspacePath: ws, command: [] });
     expect(tryMarkAgentRunning(`${ws}/b.md`, "run-2")).toBe(false);
     expect(getEffectiveAgentSession(`${ws}/b.md`, ws)?.running).toBe(true);
     // 另一篇文档也要能拿到正在运行的 run id，前端才能接上进度事件

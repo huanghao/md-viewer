@@ -510,17 +510,28 @@ export interface AgentRun {
   transcript: AgentTranscriptMsg[];
 }
 
-export function insertAgentRun(run: {
+type NewAgentRun = {
   id: string;
   docPath: string;
   sessionId: string;
   workspacePath: string | null;
   command: string[];
-}): void {
+};
+
+export function insertAgentRun(run: NewAgentRun): void {
   getDb().query(`
     INSERT INTO agent_runs (id, doc_path, session_id, workspace_path, command, status, started_at)
     VALUES (?, ?, ?, ?, ?, 'running', ?)
   `).run(run.id, normalizeDocPath(run.docPath), run.sessionId, run.workspacePath, JSON.stringify(run.command), Date.now());
+}
+
+export function prepareAgentRun(run: NewAgentRun, initialMessage: AgentTranscriptMsg): boolean {
+  return getDb().transaction(() => {
+    if (!tryMarkAgentRunning(run.docPath, run.id)) return false;
+    insertAgentRun(run);
+    checkpointAgentRun(run.id, [initialMessage]);
+    return true;
+  })();
 }
 
 export function finishAgentRun(id: string, result: {

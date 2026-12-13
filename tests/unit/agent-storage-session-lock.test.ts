@@ -10,6 +10,8 @@ import {
   getAgentSessionContext,
   finishAgentRun,
   getAgentSession,
+  getAgentRun,
+  prepareAgentRun,
   getEffectiveAgentSession,
   getWorkspaceSessionId,
   listAgentSessionsForWorkspace,
@@ -22,7 +24,7 @@ import {
   setAgentSessionId,
   tryMarkAgentRunning,
 } from "../../src/agent-storage";
-import { resetDbForTesting } from "../../src/annotation-db";
+import { getDb, resetDbForTesting } from "../../src/annotation-db";
 
 // 跟 tests/unit/annotation-storage.test.ts 用同一套隔离手法：agent_sessions/agent_runs
 // 跟 annotations 共用一个 sqlite 文件（annotation-db.ts 的 getDb()），走 MDV_DATA_DIR
@@ -205,4 +207,28 @@ describe("文档级会话关联", () => {
     expect(resolveDocumentAgentSession(docPath, workspace)?.sessionId).toBe(next);
     expect(listRecentDocumentSessions(docPath, workspace).map((session) => session.sessionId)).toContain("old-topic");
   });
+});
+
+it("初始消息写入失败时回滚运行记录和会话锁，并允许立即重试", () => {
+  const docPath = "/tmp/prepare-agent-run.md";
+  const sessionId = ensureAgentSessionId(docPath);
+  const run = { id: "prepare-run", docPath, sessionId, workspacePath: null, command: [] };
+  const message = { kind: "user" as const, text: "hello", timestamp: 123 };
+  const db = getDb();
+  db.exec(`
+    CREATE TEMP TRIGGER fail_initial_message
+    BEFORE UPDATE OF transcript_json ON agent_runs
+    BEGIN SELECT RAISE(ABORT, 'initial message write failed'); END;
+  `);
+  try {
+    expect(() => prepareAgentRun(run, message)).toThrow("initial message write failed");
+    expect(getAgentRun(run.id)).toBeNull();
+    expect(getAgentSession(docPath)?.running).toBe(false);
+  } finally {
+    db.exec("DROP TRIGGER fail_initial_message");
+  }
+  expect(prepareAgentRun(run, message)).toBe(true);
+  expect(getAgentRun(run.id)?.transcript).toEqual([message]);
+  expect(prepareAgentRun({ ...run, id: "blocked-run" }, message)).toBe(false);
+  expect(getAgentRun("blocked-run")).toBeNull();
 });

@@ -21,13 +21,12 @@ import {
   listRecentDocumentSessions,
   getRunsBySession,
   mergeLocalAgentRuns,
-  insertAgentRun,
+  prepareAgentRun,
   listAgentSessionsForWorkspace,
   markAgentIdle,
   setAgentRunPid,
   sessionHasHistory,
   setAgentSessionId,
-  tryMarkAgentRunning,
   type AgentRunUsage,
   type AgentTranscriptMsg,
 } from "../agent-storage.ts";
@@ -162,12 +161,17 @@ export async function handleStartAgentRun(c: Context) {
   }
 
   const runId = randomUUID();
-  if (!tryMarkAgentRunning(docPath, runId)) {
-    return c.json({ error: "该文档已有 Agent 运行中" }, 409);
+  try {
+    const prepared = prepareAgentRun(
+      { id: runId, docPath, sessionId, workspacePath, command: argv },
+      { kind: "user", text: customPrompt, timestamp: Date.now() },
+    );
+    if (!prepared) return c.json({ error: "该会话已有 Agent 运行中" }, 409);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return c.json({ error: `无法保存 Agent 运行记录：${reason}` }, 500);
   }
-  insertAgentRun({ id: runId, docPath, sessionId, workspacePath, command: argv });
 
-  checkpointAgentRun(runId, [{ kind: "user", text: customPrompt, timestamp: Date.now() }]);
   try {
     const workerArgs = import.meta.path.includes("$bunfs")
       ? [process.execPath, "--internal-agent-worker", runId, backendName]

@@ -1,3 +1,4 @@
+import { rememberDiffBaseline } from './diff-baseline';
 // Content rendering module — extracted from main.ts (Task B1)
 // Contains: isMarkdownContent, resolveMarkdownAssetSrc, rewriteMarkdownAssetUrls,
 //           renderContent, renderBreadcrumb, flashContentUpdated
@@ -530,6 +531,8 @@ export function renderContent() {
 
   const file = state.sessionFiles.get(state.currentFile);
   if (!file) return;
+
+  rememberDiffBaseline(file);
 
   if (isHtmlPath(file.path)) {
     mountHtmlIntoShadowRoot(container, file);

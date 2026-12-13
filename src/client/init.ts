@@ -72,7 +72,6 @@ import {
   startWorkspacePolling,
   handleRefreshButtonClick,
   refreshFile,
-  refreshCurrentFile,
 } from './app-actions';
 import {
   initSidebarWidth,
@@ -297,7 +296,8 @@ import {
 
   setupAnnotationInteractions({ handleSelectionForAnnotation });
   initSSEConnection({ onFileLoaded, updateToolbarButtons });
-  await refreshCurrentFile();
+  renderAll();
+  if (state.currentFile) updateToc(state.currentFile);
   connectSSE();
   mountStatusbar();
   setupFindBar();

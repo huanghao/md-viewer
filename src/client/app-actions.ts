@@ -17,7 +17,8 @@ import {
   renderAnnotationList,
 } from './annotation';
 import { getDiffViewActive, setDiffViewActive } from './diff-view';
-import { fetchSnapshot } from './api/snapshots';
+import { restoreFileContents } from './diff-baseline';
+import { deleteSnapshot } from './api/snapshots';
 import { clearDiffMarkers } from './ui/doc-scrollbar';
 import { toolbarStore } from './toolbar/store';
 
@@ -39,18 +40,10 @@ export async function onFileLoaded(data: FileData, focus = false): Promise<void>
   const previousFile = state.currentFile;
   addOrUpdateFile(data, focus);
 
-  // 刷新页面后，从服务端快照恢复 diff 状态（base vs 磁盘当前版本）
   const file = state.sessionFiles.get(data.path);
-  if (file && file.pendingContent === undefined && !isHtmlPath(data.path)) {
-    void fetchSnapshot(data.path).then(snap => {
-      if (!snap) return;
-      // 快照与磁盘内容相同说明已过期，不需要恢复
-      if (snap.content === file.content) return;
-      // 还原：base = 快照，pending = 磁盘当前内容
-      file.pendingContent = file.content;
-      file.content = snap.content;
-      saveState();   // 状态写入会触发侧栏重绘（M 标记随之出现）
-    });
+  if (file && !isHtmlPath(data.path)) {
+    await restoreFileContents(file, data, true);
+    saveState();
   }
 
   if (focus && (state.config.sidebarTab === 'focus' || state.config.sidebarTab === 'full')) {
@@ -95,7 +88,7 @@ export async function updateToolbarButtons(): Promise<void> {
     return;
   }
 
-  const isDirty = file.lastModified > file.displayedModified;
+  const isDirty = file.pendingContent !== undefined || file.lastModified > file.displayedModified;
   toolbarStore.setDiff({ visible: isDirty && !file.isRemote });
   toolbarStore.setRefreshVisible(isDirty);
 }
@@ -125,6 +118,7 @@ async function syncFileFromDisk(path: string, options: { silent?: boolean; highl
   targetFile.displayedModified = data.lastModified;
   targetFile.isMissing = false;
   saveState();
+  if (!targetFile.isRemote) void deleteSnapshot(targetFile.path).catch(() => {});
 
   if (state.currentFile === path || state.currentFile === data.path) {
     if (getDiffViewActive()) {
@@ -144,11 +138,6 @@ async function syncFileFromDisk(path: string, options: { silent?: boolean; highl
 
   await updateToolbarButtons();
   return true;
-}
-
-export async function refreshCurrentFile(): Promise<void> {
-  if (!state.currentFile) return;
-  await syncFileFromDisk(state.currentFile, { silent: true, highlight: false });
 }
 
 export async function refreshFile(path: string): Promise<void> {

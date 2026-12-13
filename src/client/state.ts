@@ -1,3 +1,4 @@
+import { restoreFileContents, forgetDiffBaseline } from './diff-baseline';
 import type { AppState, FileInfo, FileData } from './types';
 import { unwatchFile } from './api/files';
 import { createReactive, subscribeReactive } from './utils/reactive';
@@ -98,6 +99,7 @@ function cleanupOldFiles(): void {
   });
   state.tabOrder = state.tabOrder.filter(p => keepPaths.has(p));
   for (const path of removedPaths) {
+    forgetDiffBaseline(path);
     unwatchFile(path);
   }
 
@@ -156,10 +158,7 @@ export async function restoreState(loadFile: (path: string, silent: boolean) => 
       const fileData = await loadFile(state.currentFile, true);
       if (fileData) {
         const entry = state.sessionFiles.get(state.currentFile)!;
-        entry.content = fileData.content;
-        entry.lastModified = Math.max(entry.lastModified, fileData.lastModified);
-        entry.displayedModified = fileData.lastModified;
-        entry.isMissing = false;
+        await restoreFileContents(entry, fileData);
       } else {
         // 当前文件已不存在
         state.sessionFiles.get(state.currentFile)!.isMissing = true;
@@ -222,6 +221,7 @@ export function addOrUpdateFile(fileData: FileData, switchTo: boolean = false): 
 }
 
 export function removeFile(path: string): void {
+  forgetDiffBaseline(path);
   const idx = state.tabOrder.indexOf(path);
   state.sessionFiles.delete(path);
   state.tabOrder = state.tabOrder.filter(p => p !== path);

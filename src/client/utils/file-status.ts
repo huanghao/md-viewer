@@ -21,7 +21,7 @@ export function getFileListStatus(file: FileInfo, isListDiff: boolean = false): 
   }
 
   // 优先级 2：文件已修改（dirty）
-  const isDirty = file.lastModified > file.displayedModified;
+  const isDirty = (file.pendingContent !== undefined || file.lastModified > file.displayedModified);
   if (isDirty) {
     return {
       badge: 'M',
@@ -51,5 +51,5 @@ export function getFileListStatus(file: FileInfo, isListDiff: boolean = false): 
  * 判断文件是否需要刷新
  */
 export function needsRefresh(file: FileInfo): boolean {
-  return !file.isMissing && file.lastModified > file.displayedModified;
+  return !file.isMissing && (file.pendingContent !== undefined || file.lastModified > file.displayedModified);
 }

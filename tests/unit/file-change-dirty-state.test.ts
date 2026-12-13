@@ -9,6 +9,7 @@
  */
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { addOrUpdateFile, saveState, restoreState, state } from '../../src/client/state';
+import { rememberDiffBaseline } from '../../src/client/diff-baseline';
 import type { FileData } from '../../src/client/types';
 
 // ── localStorage stub ──────────────────────────────────────────────────────
@@ -115,6 +116,24 @@ describe('saveState / restoreState — lastModified persistence', () => {
     // so the dirty indicator (refresh/diff buttons) is shown again
     expect(restored.lastModified).toBe(2000);
     expect(restored.lastModified).toBeGreaterThan(restored.displayedModified);
+  });
+
+  it('restores the displayed baseline and pending disk content after a page reload', async () => {
+    const original = globalThis.sessionStorage;
+    Object.defineProperty(globalThis, 'sessionStorage', { value: new MemoryStorage(), configurable: true, writable: true });
+    try {
+      addOrUpdateFile(makeFileData({ content: 'before' }), true);
+      rememberDiffBaseline(state.sessionFiles.get('/tmp/foo.md')!);
+      saveState();
+      state.sessionFiles.clear();
+      state.currentFile = null;
+      await restoreState(async () => makeFileData({ content: 'after', lastModified: 2000 }));
+      expect(state.sessionFiles.get('/tmp/foo.md')).toMatchObject({
+        content: 'before', pendingContent: 'after', displayedModified: 1000, lastModified: 2000,
+      });
+    } finally {
+      Object.defineProperty(globalThis, 'sessionStorage', { value: original, configurable: true, writable: true });
+    }
   });
 
   it('does not show dirty flag when file was clean before reload', async () => {

@@ -1,3 +1,4 @@
+import { restoreFileContents } from './diff-baseline';
 import { toolbarStore } from './toolbar/store';
 // File switching and navigation logic extracted from main.ts (Task B2)
 import type { FileData } from './types';
@@ -187,10 +188,7 @@ export async function switchFile(path: string) {
   if (entry && !entry.content && !entry.isMissing) {
     const fileData = await loadFile(path, true);
     if (fileData) {
-      entry.content = fileData.content;
-      entry.lastModified = Math.max(entry.lastModified, fileData.lastModified);
-      entry.displayedModified = fileData.lastModified;
-      entry.isMissing = false;
+      await restoreFileContents(entry, fileData);
     } else {
       entry.isMissing = true;
     }

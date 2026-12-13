@@ -24,6 +24,7 @@ afterAll(() => {
 
 function deps(over: Partial<ToolbarDeps> = {}): ToolbarDeps {
   return {
+    onNavigate: mock(() => {}),
     onDiff: mock(() => {}),
     onRefresh: mock(() => {}),
     onZoomIn: mock(() => {}),
@@ -112,4 +113,23 @@ describe('工具栏', () => {
     expect(byId<HTMLInputElement>(host, 'fontScaleInput').value).toBe('175%');
     await act(async () => root.unmount());
   });
+});
+
+it('连续后退按顺序执行，主动打开文档后更新前进分支', async () => {
+  for (const path of ['/history/a.md', '/history/b.md', '/history/c.md']) toolbarStore.setBreadcrumb(path);
+  const opened: string[] = [];
+  const open = async (path: string) => {
+    await Promise.resolve();
+    opened.push(path);
+    toolbarStore.setBreadcrumb(path);
+    return true;
+  };
+  await Promise.all([toolbarStore.navigate(-1, open), toolbarStore.navigate(-1, open)]);
+  expect(opened).toEqual(['/history/b.md', '/history/a.md']);
+  expect(toolbarStore.getState().canGoForward).toBe(true);
+  await toolbarStore.navigate(1, open);
+  expect(opened.at(-1)).toBe('/history/b.md');
+  toolbarStore.setBreadcrumb('/history/d.md');
+  expect(toolbarStore.getState().canGoForward).toBe(false);
+  toolbarStore.setBreadcrumb(null);
 });

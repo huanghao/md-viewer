@@ -19,5 +19,5 @@ export function StatusLine() {
 
   const current = running ? ` · 当前会话运行中 ${fmtDuration(Math.max(0, now - since))}` : '';
   return <span id="agentChatStatus" className={running ? 'agent-activity is-running' : 'agent-activity'}
-    title={`MDV 有 ${runningDocuments} 个文档运行中${current}`}>Agent<span className="annotation-tab-count">({runningDocuments})</span></span>;
+    title={`MDV 有 ${runningDocuments} 个文档运行中${current}`}>Agent{runningDocuments > 0 && <span className="annotation-tab-count">({runningDocuments})</span>}</span>;
 }

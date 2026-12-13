@@ -45,6 +45,7 @@ import {
 import {
   initFileSwitcher,
   switchFile,
+  navigateDocumentHistory,
   removeFileHandler,
   navigateFileInView,
   searchFilesHandler,
@@ -115,6 +116,7 @@ import {
 
   // 工具栏（面包屑、缩放、Diff/刷新、设置）：React 渲染，这里注入动作
   mountToolbar({
+    onNavigate: navigateDocumentHistory,
     onDiff: () => void handleDiffButtonClick(),
     onRefresh: handleRefreshButtonClick,
     onZoomIn: zoomIn,

@@ -1450,6 +1450,19 @@
     }
 
     /* 面包屑 */
+    .toolbar-document-history { display: flex; flex: 0 0 auto; }
+    .toolbar-document-history button {
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--color-text-secondary);
+      font: inherit;
+      cursor: pointer;
+    }
+    .toolbar-document-history button:hover:enabled { background: var(--color-hover); }
+    .toolbar-document-history button:disabled { opacity: .35; cursor: default; }
     .breadcrumb {
       display: flex;
       align-items: center;

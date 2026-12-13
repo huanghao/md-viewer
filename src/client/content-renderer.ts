@@ -517,6 +517,7 @@ export function renderContent() {
   }
 
   if (!state.currentFile) {
+    toolbarStore.setBreadcrumb(null);
     container.removeAttribute('data-current-file');
     container.innerHTML = `
       <div class="empty-state">

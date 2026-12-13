@@ -1,3 +1,4 @@
+import { toolbarStore } from './toolbar/store';
 // File switching and navigation logic extracted from main.ts (Task B2)
 import type { FileData } from './types';
 import {
@@ -214,6 +215,14 @@ export function removeFileHandler(path: string) {
     deps.syncAnnotationsForCurrentFile(true);
     resetTocPanel('empty');
   }
+}
+
+export function navigateDocumentHistory(direction: -1 | 1): void {
+  void toolbarStore.navigate(direction, async (path) => {
+    if (state.sessionFiles.has(path)) await switchFile(path);
+    else await addFileByPath(path);
+    return state.currentFile === path;
+  }).catch((error) => showError(error instanceof Error ? error.message : String(error)));
 }
 
 export function navigateFileInView(direction: 1 | -1): void {

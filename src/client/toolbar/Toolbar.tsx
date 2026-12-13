@@ -5,6 +5,7 @@ import { isHtmlFile } from '../utils/file-type';
 import { toolbarStore } from './store';
 
 export interface ToolbarDeps {
+  onNavigate: (direction: -1 | 1) => void;
   onDiff: () => void;
   onRefresh: () => void;
   onZoomIn: () => void;
@@ -51,13 +52,15 @@ function Breadcrumb({ path }: { path: string }) {
         {isHtmlFile(path) && (
           <a className="copy-filename-button html-native-open"
             href={rawFileUrl(path)} target="_blank" rel="noopener noreferrer"
-            title="用浏览器原生页面打开 HTML">
-            原生打开 <span aria-hidden="true">↗</span>
+            title="在浏览器原生打开" aria-label="在浏览器原生打开">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M2 6h12M4 4.5h1" />
+            </svg>
           </a>
         )}
         <button
           className="copy-filename-button open-in-editor-button"
-          title="在 VS Code 中打开"
+          title="在 VS Code 中打开" aria-label="在 VS Code 中打开"
           onClick={() => {
             fetch('/api/open-in-editor', {
               method: 'POST',
@@ -66,7 +69,9 @@ function Breadcrumb({ path }: { path: string }) {
             }).catch(() => {});
           }}
         >
-          <span className="open-editor-icon">↗</span>
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 5-3 3 3 3m4-6 3 3-3 3M9 3l-2 10" />
+          </svg>
         </button>
       </div>
     </>
@@ -124,6 +129,10 @@ export function Toolbar({ deps }: { deps: ToolbarDeps }) {
   const s = useSyncExternalStore(toolbarStore.subscribe, toolbarStore.getState);
   return (
     <>
+      <div className="toolbar-document-history">
+        <button type="button" title="上一个文档" aria-label="上一个文档" disabled={!s.canGoBack} onClick={() => deps.onNavigate(-1)}>←</button>
+        <button type="button" title="下一个文档" aria-label="下一个文档" disabled={!s.canGoForward} onClick={() => deps.onNavigate(1)}>→</button>
+      </div>
       {s.breadcrumbPath ? <Breadcrumb path={s.breadcrumbPath} /> : <div className="breadcrumb" id="breadcrumb" />}
       <div className="spacer" />
       <button

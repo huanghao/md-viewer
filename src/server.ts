@@ -17,6 +17,7 @@ import { recoverStuckAgentRuns } from "./agent-recovery.ts";
 import { loadConfig, getServerPort, getServerHost, initConfig } from "./config.ts";
 import { otelMiddleware } from "./otel-middleware.ts";
 import { originGuard } from "./origin-guard.ts";
+import { registerReadingListRoutes } from "./routes/reading-list.ts";
 import { registerAgentRoutes } from "./routes/agent.ts";
 import { registerAnnotationRoutes } from "./routes/annotations.ts";
 import { registerFileRoutes } from "./routes/files.ts";
@@ -46,6 +47,7 @@ registerAnnotationRoutes(app);
 registerSnapshotRoutes(app);
 registerFocusRoutes(app);
 registerAgentRoutes(app);
+registerReadingListRoutes(app);
 
 // ==================== 启动服务 ====================
 

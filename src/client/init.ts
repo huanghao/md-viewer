@@ -1,3 +1,4 @@
+import { mountReadingList } from './reading-list';
 // App initialization — runs the IIFE startup sequence
 import { state, restoreState, markFileMissing, markWorkspaceFailed, moveTabOrder } from './state';
 import { setAnnotationSummaries } from './state';
@@ -114,6 +115,7 @@ import {
   initZoom();
 
   // 工具栏（面包屑、缩放、Diff/刷新、设置）：React 渲染，这里注入动作
+  mountReadingList((path) => addFileByPath(path, true));
   mountToolbar({
     onNavigate: navigateDocumentHistory,
     onDiff: () => void handleDiffButtonClick(),

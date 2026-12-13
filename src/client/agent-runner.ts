@@ -1,3 +1,4 @@
+import { readingListStore } from './reading-list/store';
 import { state } from './state';
 import {
   fetchAgentSession,
@@ -166,6 +167,7 @@ export function handleAgentRunStatusEvent(data: { runId: string; docPath: string
     if (data.docPath === S().docPath && !S().running && !S().loading) void reloadConversation(data.docPath);
     return;
   }
+  void readingListStore.refresh();
   if (data.runId !== S().runId) return;
   // 成功态由 run 分隔条 / 统计条展示；不再额外插入一条“完成”消息，占用一行。
   agentStore.dispatch({ type: 'runFinished', ok: data.status === 'success', now: Date.now() });

@@ -4405,3 +4405,29 @@
       text-decoration: none;
       white-space: nowrap;
     }
+
+    .reading-list { padding: 2px 8px; font-size: var(--text-xs); }
+    .reading-list summary { cursor: pointer; padding: 3px 0; }
+    .reading-list ul { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow: auto; }
+    .reading-list li { padding: 5px 0; border-top: 1px solid var(--color-border-subtle); }
+    .reading-list p { color: var(--color-text-muted); margin: 5px 0; }
+    .reading-list button, .reading-actions button {
+      border: 0; background: transparent; color: var(--color-text-secondary);
+      cursor: pointer; font: inherit; padding: 2px 4px;
+    }
+    .reading-list button:hover, .reading-actions button:hover { background: var(--color-hover); }
+    .reading-list .reading-document {
+      display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; color: var(--color-text-primary); text-align: start;
+    }
+    .reading-control { position: relative; flex-shrink: 0; }
+    .reading-pill {
+      border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill);
+      color: var(--color-text-secondary); background: transparent; cursor: pointer;
+      padding: 1px 7px; margin-left: 6px; font: inherit; font-size: var(--text-xs);
+    }
+    .reading-actions {
+      position: absolute; top: 100%; left: 0; z-index: 30; white-space: nowrap;
+      padding: 4px; background: var(--color-surface);
+      border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    }

@@ -81,6 +81,8 @@ Keep each reply to one concise sentence describing what changed. Put durable exp
 
 ## Continue The Next Round
 
+For a comment requesting “单独写一篇文档介绍这个”, link the standalone document in your reply. In `reply-batch`, include its absolute path or a path relative to the commented document in the optional `readingFile` field after saving the file. MDV uses the field to queue the delivered document for reading.
+
 When the user says "继续下一轮", keep the current document unless they specify another one. Run `mdv comments get` again, apply new open comments, and reply in batch.
 
 ## Maintain Comment Data

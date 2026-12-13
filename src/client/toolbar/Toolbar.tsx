@@ -1,3 +1,4 @@
+import { ReadingControl } from '../reading-list/ReadingList';
 import { Fragment, useState, useRef, useSyncExternalStore } from 'react';
 import { copyAbsolutePath, copyRelativePath } from '../utils/clipboard';
 import { rawFileUrl } from '../utils/raw-file';
@@ -49,6 +50,7 @@ function Breadcrumb({ path }: { path: string }) {
           <CheckIcon />
           <span className="copy-tooltip">复制绝对路径</span>
         </button>
+        <ReadingControl path={path} />
         {isHtmlFile(path) && (
           <a className="copy-filename-button html-native-open"
             href={rawFileUrl(path)} target="_blank" rel="noopener noreferrer"

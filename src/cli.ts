@@ -315,6 +315,7 @@ interface ReplyBatchItem {
   id?: string;
   seq?: number;
   text: string;
+  readingFile?: string;
 }
 
 async function loadReplyBatchItems(input: string): Promise<ReplyBatchItem[]> {
@@ -350,6 +351,7 @@ async function loadReplyBatchItems(input: string): Promise<ReplyBatchItem[]> {
       id: id || undefined,
       seq: Number.isFinite(seq) && seq > 0 ? Math.floor(seq) : undefined,
       text,
+      readingFile: typeof row.readingFile === "string" ? row.readingFile : undefined,
     });
   }
   if (items.length === 0) {
@@ -367,7 +369,7 @@ async function replyCommentBatch(
   const items = await loadReplyBatchItems(input);
   const results = items.map((item, index) => {
     const ref = item.seq ? { serial: item.seq } : { id: item.id };
-    const result = appendAnnotationReply(path, ref, item.text, author);
+    const result = appendAnnotationReply(path, ref, item.text, author, item.readingFile);
     return {
       index: index + 1,
       ref: item.seq ? `#${item.seq}` : (item.id || ""),
@@ -712,6 +714,7 @@ MD Viewer CLI - 命令行工具
   mdv comments reply --file <FILE> [--seq <N> | --id <ID>] --author <NAME> --text <TEXT>
                                        回复一条评论
   mdv comments reply-batch --file <FILE> --author <NAME> --input <JSON|->
+    单独介绍文档可在回复条目中附 readingFile
                                        批量回复评论
   mdv comments stats                   评论统计
   mdv comments tidy [--days <N>] [--missing]  清理过期评论；--missing 同时清理已删除文件的评论

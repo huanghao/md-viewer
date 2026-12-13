@@ -95,7 +95,7 @@ export async function handleReplyAnnotation(c: Context) {
     const author = typeof body?.author === "string" ? body.author : "me";
     if (!path) return c.json({ error: "缺少 path 参数" }, 400);
 
-    const result = appendAnnotationReply(path, { id, serial }, text, author);
+    const result = appendAnnotationReply(path, { id, serial }, text, author, typeof body?.readingFile === "string" ? body.readingFile : undefined);
     if (!result.ok) return c.json({ error: result.error || "回复评论失败" }, 400);
     return c.json({ success: true, annotation: result.updated });
   } catch (error: any) {

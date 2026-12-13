@@ -1,3 +1,4 @@
+import { addReadingDelivery } from "./reading-list-storage.ts";
 import { existsSync } from "fs";
 import { resolve } from "path";
 import { getDb, resetDbForTesting } from "./annotation-db.ts";
@@ -482,7 +483,8 @@ export function appendAnnotationReply(
   docPath: string,
   annotationRef: { id?: string; serial?: number },
   replyText: string,
-  author: string
+  author: string,
+  readingFile?: string
 ): { ok: boolean; updated?: StoredAnnotation; error?: string } {
   const path = normalizeDocPath(docPath);
   if (!path) return { ok: false, error: "缺少文档路径" };
@@ -509,8 +511,12 @@ export function appendAnnotationReply(
   target.thread = nextThread;
   target.note = nextThread[0]?.note || target.note;
 
-  const updated = writeAnnotationRow(path, target);
-  return { ok: true, updated };
+  return getDb().transaction(() => {
+    const updated = writeAnnotationRow(path, target);
+    addReadingDelivery({ path, id: target.id, serial: target.serial, note: target.note, createdAt: target.createdAt },
+      text, authorText, readingFile);
+    return { ok: true, updated };
+  })();
 }
 
 export function deleteAnnotation(

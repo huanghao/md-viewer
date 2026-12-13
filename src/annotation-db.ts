@@ -31,6 +31,14 @@ export function getDb(): Database {
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
+    CREATE TABLE IF NOT EXISTS reading_list (
+      path TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('unread', 'read')),
+      added_at INTEGER NOT NULL, source_path TEXT, source_serial INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS reading_deliveries (
+      annotation_id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(annotation_id, path)
+    );
+
     CREATE TABLE IF NOT EXISTS annotations (
       id TEXT PRIMARY KEY,
       serial INTEGER,

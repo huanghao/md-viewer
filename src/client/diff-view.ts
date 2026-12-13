@@ -246,6 +246,7 @@ export function renderParagraphDiffView(oldContent: string, newContent: string):
   currentDiffBlockIndex = -1;
   const container = document.getElementById('content');
   if (!container) return;
+  clearDiffMarkers();
 
   // Normalize setext headings before both diffing and rendering so that
   // splitBlocks() and marked() see the same number of blocks/elements.
@@ -256,6 +257,7 @@ export function renderParagraphDiffView(oldContent: string, newContent: string):
 
   if (changedBlocks.length === 0) {
     container.innerHTML = `<div class="diff-no-changes">文件内容与磁盘一致，无差异</div>`;
+    diffBannerStore.setNav({ count: '- / -', prevDisabled: true, nextDisabled: true });
     return;
   }
 
@@ -333,6 +335,7 @@ export function renderParagraphDiffView(oldContent: string, newContent: string):
 }
 
 export function renderDiffView(oldContent: string, newContent: string): void {
+  clearDiffMarkers();
   if (diffMode === 'paragraph') {
     renderParagraphDiffView(oldContent, newContent);
     return;
@@ -348,6 +351,7 @@ export function renderDiffView(oldContent: string, newContent: string): void {
     container.innerHTML = `
       <div class="diff-no-changes">文件内容与磁盘一致，无差异</div>
     `;
+    diffBannerStore.setNav({ count: '- / -', prevDisabled: true, nextDisabled: true });
     return;
   }
 
@@ -378,6 +382,28 @@ export function renderDiffView(oldContent: string, newContent: string): void {
 
   // 自动跳到第一个 block
   navigateDiffBlock(1);
+}
+
+/** 文件通过正文链接切换时，保留 Diff 模式并将其重新绑定到新文档。 */
+export async function rebindDiffViewToCurrentFile(): Promise<void> {
+  const path = state.currentFile;
+  if (!diffViewActive || !path) return;
+  const file = state.sessionFiles.get(path);
+  if (!file) return;
+
+  const pendingContent = await loadPendingContent(path);
+  // 异步加载期间用户可能又打开了另一个文件。
+  if (state.currentFile !== path || !diffViewActive) return;
+  if (pendingContent === null) {
+    closeDiffView();
+    return;
+  }
+
+  diffViewFilePath = path;
+  document.getElementById('content')?.classList.add('diff-active');
+  diffBannerStore.show(diffMode);
+  renderDiffView(file.content, pendingContent);
+  _syncAnnotationsForCurrentFile(false);
 }
 
 export function refreshDiffIfActive(): void {

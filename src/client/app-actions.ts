@@ -16,7 +16,7 @@ import {
   applyAnnotations,
   renderAnnotationList,
 } from './annotation';
-import { getDiffViewActive, setDiffViewActive } from './diff-view';
+import { getDiffViewActive, rebindDiffViewToCurrentFile, setDiffViewActive } from './diff-view';
 import { restoreFileContents } from './diff-baseline';
 import { deleteSnapshot } from './api/snapshots';
 import { clearDiffMarkers } from './ui/doc-scrollbar';
@@ -38,6 +38,7 @@ export function syncAnnotationsForCurrentFile(force = false): void {
 // ── File loaded ─────────────────────────────────────────────────────────────
 export async function onFileLoaded(data: FileData, focus = false): Promise<void> {
   const previousFile = state.currentFile;
+  const preserveDiff = getDiffViewActive() && previousFile !== data.path;
   addOrUpdateFile(data, focus);
 
   const file = state.sessionFiles.get(data.path);
@@ -51,6 +52,9 @@ export async function onFileLoaded(data: FileData, focus = false): Promise<void>
   }
   renderContent();
   syncAnnotationsForCurrentFile(focus && previousFile !== data.path);
+  if (preserveDiff && !isHtmlPath(data.path) && !/\.json$/i.test(data.path)) {
+    await rebindDiffViewToCurrentFile();
+  }
   if (focus) {
     updateToc(data.path);
     updateZoomDisplay(true);

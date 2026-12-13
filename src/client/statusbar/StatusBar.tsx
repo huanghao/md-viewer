@@ -27,7 +27,16 @@ export function StatusBar() {
   return (
     <>
       <div className="sb-spacer" />
-      {versionNotice && <span className="sb-item" role="status">{versionNotice}</span>}
+      {versionNotice && (
+        <span className="sb-version" role="status">
+          {versionNotice.ready ? (
+            <button className="sb-item sb-refresh" type="button" title="刷新到新版前端"
+              onClick={() => window.location.reload()}>刷新 · {versionNotice.hash.slice(0, 7)}</button>
+          ) : (
+            <span className="sb-item" title="源码已修改，等待构建完成">待构建 · {versionNotice.hash.slice(0, 7)}</span>
+          )}
+        </span>
+      )}
       <span className="sb-item" id="sbCreatedAt">{ts ? `创建于 ${fmt(ts)}` : ''}</span>
       <span className="sb-item" id="sbCharCount">{charCount > 0 ? `${charCount.toLocaleString()} 字` : ''}</span>
       {/* 正常态保持安静：只有连接异常时才出现 */}

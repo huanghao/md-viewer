@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { statusbarStore } from '../../src/client/statusbar/store';
 import { StatusBar } from '../../src/client/statusbar/StatusBar';
 import { updateStatusbarConnection, updateStatusbarFile } from '../../src/client/statusbar';
 
@@ -46,6 +47,18 @@ describe('状态栏', () => {
     await act(async () => updateStatusbarFile(0));
     expect(host.querySelector('#sbCharCount')!.textContent).toBe('');
     expect(host.querySelector('#sbCreatedAt')!.textContent).toBe('');
+    await act(async () => root.unmount());
+  });
+
+  it('只在目标版本可用时显示带短哈希的刷新按钮', async () => {
+    const { host, root } = await mount();
+    const source = 'abcdef1234567890';
+    await act(async () => statusbarStore.setFrontendVersions({ source, built: '1234567' }));
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('待构建 · abcdef1');
+    expect(host.querySelector('.sb-refresh')).toBeNull();
+    await act(async () => statusbarStore.setFrontendVersions({ source, built: source }));
+    expect(host.querySelector('button.sb-refresh')?.textContent).toBe('刷新 · abcdef1');
+    await act(async () => statusbarStore.setFrontendVersions({}));
     await act(async () => root.unmount());
   });
 

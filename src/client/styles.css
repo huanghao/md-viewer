@@ -930,7 +930,14 @@
       white-space: nowrap;
       border-radius: 3px;
     }
-    .sb-item:hover { background: var(--color-hover); color: var(--color-text-secondary); }
+    .sb-version { height: 100%; }
+    .sb-refresh {
+      border: 0;
+      background: transparent;
+      color: var(--color-accent);
+      cursor: pointer;
+    }
+    .sb-refresh:hover, .sb-refresh:focus-visible { background: var(--color-hover); }
     .sb-item:empty { display: none; }
     .sb-dot {
       width: 6px;

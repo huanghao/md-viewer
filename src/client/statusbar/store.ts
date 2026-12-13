@@ -7,7 +7,7 @@ export interface StatusbarState {
   createdAt?: number;
   gitCreatedAt?: number;
   connection: ConnectionStatus;
-  versionNotice?: string;
+  versionNotice?: { hash: string; ready: boolean };
 }
 
 const store = createStore<StatusbarState>({ charCount: 0, connection: 'connecting' });
@@ -20,9 +20,11 @@ export const statusbarStore = {
   },
   setFrontendVersions({ source, built }: { source?: string | null; built?: string | null }): void {
     const loaded = (globalThis as { __mdvFrontendVersion?: string }).__mdvFrontendVersion;
-    const versionNotice = source && loaded !== source
-      ? (built === source ? '前端已更新，刷新页面' : '前端源码已改，等待构建') : '';
-    if (versionNotice !== store.getState().versionNotice) store.merge({ versionNotice });
+    const versionNotice = source && loaded !== source ? { hash: source, ready: built === source } : undefined;
+    const previous = store.getState().versionNotice;
+    if (versionNotice?.hash !== previous?.hash || versionNotice?.ready !== previous?.ready) {
+      store.merge({ versionNotice });
+    }
   },
   setConnection(connection: ConnectionStatus): void {
     store.merge({ connection });

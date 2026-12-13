@@ -4358,6 +4358,11 @@
     .agent-chat-empty { padding: 4px 0; }
     .agent-chat-input { max-height: 24vh; }
     .agent-session-control { flex: 1; min-width: 0; }
+    .agent-session-trigger-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+    .agent-session-trigger-row .agent-toolbar-pill { flex: 1; width: auto; min-width: 0; }
+    .agent-session-new { border-color: transparent; background: transparent; color: var(--color-text-secondary); }
+    .agent-session-new:disabled { opacity: .4; cursor: default; }
+    .agent-session-new:disabled:hover { background: transparent; }
     .agent-session-actions { display: flex; gap: 6px; margin-bottom: 4px; }
     .agent-session-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
     .agent-session-entry input { min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); padding: 3px; }

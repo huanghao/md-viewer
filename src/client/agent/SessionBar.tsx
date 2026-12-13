@@ -89,26 +89,30 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
 
   return (
     <div ref={wrap} className="agent-session-control">
-      <button
-        className="agent-toolbar-pill"
-        id="agentSessionMenuButton"
-        type="button"
-        title={[title, currentId, sessionStats(runs)].filter(Boolean).join('\n')}
-        aria-label={title}
-        aria-expanded={open}
-        onClick={() => {
-          if (!open) void onRefreshSessions();
-          else setEditing(null);
-          setOpen(!open);
-        }}
-      >
-        <span className="agent-session-title">{currentId ? currentName : title}</span>
-        {currentId && <code className="agent-session-id">{currentId.slice(0, 8)}</code>}
-      </button>
+      <div className="agent-session-trigger-row">
+        <button
+          className="agent-toolbar-pill"
+          id="agentSessionMenuButton"
+          type="button"
+          title={[title, currentId, sessionStats(runs)].filter(Boolean).join('\n')}
+          aria-label={title}
+          aria-expanded={open}
+          onClick={() => {
+            if (!open) void onRefreshSessions();
+            else setEditing(null);
+            setOpen(!open);
+          }}
+        >
+          <span className="agent-session-title">{currentId ? currentName : title}</span>
+          {currentId && <code className="agent-session-id">{currentId.slice(0, 8)}</code>}
+        </button>
+        <button type="button" id="agentNewSessionBtn" className="agent-toolbar-icon-btn agent-session-new"
+          aria-label="新建会话" title={running ? 'Agent 运行中，结束后可新建会话' : '新建会话'}
+          disabled={disabled} onClick={() => void run(() => onNewSession())}>＋</button>
+      </div>
       {open && (
         <div className="agent-toolbar-popover agent-session-popover" id="agentSessionMenu" ref={menu}>
           <div className="agent-session-actions">
-            <button type="button" id="agentNewSessionBtn" disabled={disabled} onClick={() => void run(() => onNewSession())}>新会话</button>
             <button type="button" disabled={disabled || !currentId || !canCarry}
               onClick={() => void run(() => onNewSession(currentId ?? undefined))}>带最近片段新建</button>
           </div>

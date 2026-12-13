@@ -160,7 +160,6 @@ export function Composer() {
 
   return (
     <>
-      <div className="agent-chat-input-resizer" id="agentChatInputResizer" title="拖拽调整输入框高度" onMouseDown={onResizeStart} />
       <div
         className={`agent-chat-chips${mdvOn ? '' : ' hidden'}`}
         id="agentChatChips"
@@ -175,17 +174,20 @@ export function Composer() {
         {mdvOn && <Chip kind="mdv" label="/mdv" command />}
         {mdvOn && mdvPathOn && pathLabel && <Chip kind="path" label={docRelPath(pathLabel)} />}
       </div>
-      <textarea
-        ref={input}
-        className="agent-chat-input"
-        id="agentChatInput"
-        rows={1}
-        placeholder="给 Agent 发消息…"
-        aria-label="给 Agent 发消息"
-        title="Enter 发送，Shift+Enter 换行"
-        onInput={autoResize}
-        onKeyDown={onKeyDown}
-      />
+      <div className="agent-chat-input-wrap">
+        <textarea
+          ref={input}
+          className="agent-chat-input"
+          id="agentChatInput"
+          rows={1}
+          placeholder="给 Agent 发消息…"
+          aria-label="给 Agent 发消息"
+          title="Enter 发送，Shift+Enter 换行"
+          onInput={autoResize}
+          onKeyDown={onKeyDown}
+        />
+        <div className="agent-chat-input-resizer" id="agentChatInputResizer" title="拖拽调整输入框高度" onMouseDown={onResizeStart} />
+      </div>
       <div className="agent-chat-compose-actions">
         <button
           className={`agent-mdv-btn${mdvOn ? ' is-active' : ''}`}

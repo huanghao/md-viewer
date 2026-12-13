@@ -195,6 +195,9 @@ export async function switchFile(path: string) {
     saveState();
   }
 
+  // A slower load may finish after the user has already selected another tab.
+  if (state.currentFile !== path) return;
+
   renderContent();
   updateToc(path);
   deps.syncAnnotationsForCurrentFile(true);

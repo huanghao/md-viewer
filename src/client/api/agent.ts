@@ -153,3 +153,8 @@ export async function fetchCodexModels(): Promise<Array<{ id: string; label: str
   if (!Array.isArray(data?.models)) throw new Error('Codex 模型目录格式无效');
   return data.models;
 }
+
+
+export async function fetchAgentRunState(runId: string): Promise<Pick<AgentRun, 'status' | 'transcript'>> {
+  return readJsonOrThrow(await fetch(`/api/agent/run-state?runId=${encodeURIComponent(runId)}`, { cache: 'no-store' }));
+}

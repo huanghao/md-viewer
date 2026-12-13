@@ -523,6 +523,16 @@ function rowToRun(row: any): AgentRun {
   };
 }
 
+export function getAgentRun(id: string): AgentRun | null {
+  const row = getDb().query("SELECT * FROM agent_runs WHERE id = ?").get(id);
+  return row ? rowToRun(row) : null;
+}
+
+export function checkpointAgentRun(id: string, transcript: AgentTranscriptMsg[]): void {
+  getDb().query("UPDATE agent_runs SET transcript_json = ? WHERE id = ? AND status = 'running'")
+    .run(JSON.stringify(transcript), id);
+}
+
 export function sessionHasHistory(sessionId: string): boolean {
   const row = getDb().query("SELECT 1 FROM agent_runs WHERE session_id = ? LIMIT 1").get(sessionId);
   return !!row;

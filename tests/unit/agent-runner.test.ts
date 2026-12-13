@@ -5,6 +5,7 @@ import {
   handleAgentProgressEvent,
   handleAgentRunStatusEvent,
   initAgentRunner,
+  stopAgentPolling,
   onAgentTabActivated,
 } from '../../src/client/agent-runner';
 import { state } from '../../src/client/state';
@@ -101,6 +102,7 @@ afterEach(async () => {
   // 清掉模块级状态：以「无文档」激活一次
   await onAgentTabActivated(null);
   agentStore.reset();
+  stopAgentPolling();
   unmountAgentViews();
   await flush();
   globalThis.fetch = realFetch;

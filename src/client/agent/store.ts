@@ -47,6 +47,7 @@ export type AgentAction =
   | { type: 'sessionsRefreshed'; sessions: AgentSessionSummary[] }
   | { type: 'sessionFetched'; session: AgentSession | null; now: number }
   | { type: 'loaded'; runs: AgentRun[]; sessions: AgentSessionSummary[]; updatedAt?: number; now: number }
+  | { type: 'runSnapshot'; transcript: AgentTranscriptMsg[] }
   | { type: 'sent'; text: string; now: number }
   | { type: 'runStarted'; runId: string; sessionId: string }
   | { type: 'startFailed'; text: string; now: number }
@@ -119,12 +120,15 @@ export function reduceAgent(s: AgentState, a: AgentAction): AgentState {
       return {
         ...s,
         // 运行中的这条已经在实时事件里处理，历史里如果还带着 running 状态就剔除，避免重复展示
+        live: a.runs.find((run) => run.id === s.runId && run.status === 'running' && run.transcript.length)?.transcript ?? s.live,
         pastRuns: a.runs.filter((r) => r.status !== 'running'),
         sessions: a.sessions,
         loading: false,
         running: !!s.runId,
         runningSince: s.runId ? (a.updatedAt ?? a.now) : s.runningSince,
       };
+    case 'runSnapshot':
+      return { ...s, live: a.transcript };
     case 'sent':
       return { ...s, live: [...s.live, { kind: 'user', text: a.text, timestamp: a.now }], running: true, runningSince: a.now };
     case 'runStarted':

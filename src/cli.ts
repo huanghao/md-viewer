@@ -865,6 +865,12 @@ async function main() {
 
   const args = process.argv.slice(2);
 
+  if (args[0] === "--internal-agent-worker") {
+    const { runAgentWorker } = await import("./agent-worker.ts");
+    await runAgentWorker(args[1], args[2]);
+    return;
+  }
+
   if (args[0] === "--internal-server-mode") {
     await import("./server.ts");
     return;

@@ -6,24 +6,15 @@ import {
   clearUnbackedRunningFlags,
   extractPromptFromCommand,
   finishAgentRun,
+  getAgentRun,
   listRunningAgentRuns,
   markAgentIdle,
   type AgentTranscriptMsg,
   type RunningAgentRun,
 } from "./agent-storage.ts";
 import { extractToolResultText, truncate } from "./handlers/agent-handlers.ts";
-import { log } from "./utils.ts";
 
-/**
- * 服务重启（开发时 `bun --watch` 一存文件就重启）会让正在运行的 agent 子进程成为孤儿：
- * 子进程不会被带走，会继续改文档、写回复直到跑完，只是没人再收它的输出、回写运行状态。
- * 这里在启动时把这些 run 认回来：
- * - 进程还活着：保持"运行中"（继续占着会话锁，避免并发 --resume 写坏会话），等它结束；
- * - 进程已经结束：直接收尾。
- * 收尾时从 claude 自己落盘的会话文件重建对话和结果，不把"其实已经成功"的 run 误报成中断。
- */
-
-const POLL_INTERVAL_MS = 3000;
+/** 独立工作进程持久化新运行；旧版本遗留的 Claude 运行仍可从会话日志收尾。 */
 
 function claudeProjectsDir(): string {
   return join(homedir(), ".claude", "projects");
@@ -87,7 +78,7 @@ export function parseClaudeSessionJsonl(text: string, sinceMs: number): { transc
 }
 
 /** pid 还活着，并且确实是这次 run 的 agent（防止 pid 被系统回收给了别的进程）。 */
-export function isRunProcessAlive(run: Pick<RunningAgentRun, "pid" | "sessionId">): boolean {
+export function isRunProcessAlive(run: Pick<RunningAgentRun, "pid" | "sessionId"> & { id?: string }): boolean {
   if (!run.pid) return false;
   try {
     process.kill(run.pid, 0);
@@ -95,10 +86,20 @@ export function isRunProcessAlive(run: Pick<RunningAgentRun, "pid" | "sessionId"
     return false;
   }
   const ps = Bun.spawnSync(["ps", "-p", String(run.pid), "-o", "command="]);
-  return ps.success && ps.stdout.toString().includes(run.sessionId);
+  const command = ps.stdout.toString();
+  return ps.success && (command.includes(run.sessionId) || !!run.id && command.includes(run.id));
 }
 
 function finalizeRun(run: RunningAgentRun): "success" | "error" {
+  const checkpoint = getAgentRun(run.id)?.transcript;
+  if (checkpoint?.length) {
+    const error = "Agent 工作进程已退出，未收到完成结果";
+    finishAgentRun(run.id, { status: "error", error,
+      transcript: [...checkpoint, { kind: "error", text: error, timestamp: Date.now() }] });
+    markAgentIdle(run.docPath);
+    broadcastEvent({ type: "agent-run-status", runId: run.id, docPath: run.docPath, status: "error" });
+    return "error";
+  }
   const prompt = extractPromptFromCommand(run.command);
   const transcript: AgentTranscriptMsg[] = prompt ? [{ kind: "user", text: prompt, timestamp: run.startedAt }] : [];
 
@@ -125,36 +126,12 @@ function finalizeRun(run: RunningAgentRun): "success" | "error" {
   return status;
 }
 
-const orphans = new Map<string, RunningAgentRun>();
-let timer: ReturnType<typeof setInterval> | null = null;
-
-function pollOrphans(): void {
-  for (const [id, run] of orphans) {
-    if (isRunProcessAlive(run)) continue;
-    orphans.delete(id);
-    const status = finalizeRun(run);
-    log(`🧹 重启前遗留的 Agent run ${id.slice(0, 8)} 已结束，结果：${status}`);
-  }
-  if (orphans.size === 0 && timer) {
-    clearInterval(timer);
-    timer = null;
-  }
-}
-
-/** 仅供测试：清掉跟踪的孤儿和定时器，避免定时器泄漏到别的用例。 */
-export function resetAgentRecoveryForTesting(): void {
-  orphans.clear();
-  if (timer) clearInterval(timer);
-  timer = null;
-}
-
-/** 启动时调用一次。返回 { reattached, finalized }。 */
+/** 检查所有运行记录。活的工作进程继续将进度和结果写入数据库。 */
 export function recoverStuckAgentRuns(): { reattached: number; finalized: number } {
   let reattached = 0;
   let finalized = 0;
   for (const run of listRunningAgentRuns()) {
     if (isRunProcessAlive(run)) {
-      orphans.set(run.id, run);
       reattached++;
     } else {
       finalizeRun(run);
@@ -162,8 +139,5 @@ export function recoverStuckAgentRuns(): { reattached: number; finalized: number
     }
   }
   clearUnbackedRunningFlags();
-  if (orphans.size > 0 && !timer) {
-    timer = setInterval(pollOrphans, POLL_INTERVAL_MS);
-  }
   return { reattached, finalized };
 }

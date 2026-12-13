@@ -67,6 +67,7 @@ if (import.meta.main) {
   const prunedSessions = pruneOrphanedAgentSessions();
   if (prunedSessions > 0) log(`🧹 清理了 ${prunedSessions} 条指向已删除文档的 Agent session 关联`);
   const recovered = recoverStuckAgentRuns();
+  setInterval(recoverStuckAgentRuns, 3000).unref();
   if (recovered.finalized > 0) log(`🧹 收尾了 ${recovered.finalized} 条上次重启时卡在"运行中"的 Agent 记录`);
   if (recovered.reattached > 0) log(`🔗 有 ${recovered.reattached} 个重启前启动的 Agent 仍在运行，等它们结束后收尾`);
 

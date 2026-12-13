@@ -7,11 +7,11 @@ import {
   isRunProcessAlive,
   parseClaudeSessionJsonl,
   recoverStuckAgentRuns,
-  resetAgentRecoveryForTesting,
 } from "../../src/agent-recovery";
 import {
   ensureAgentSessionId,
   getRunsBySession,
+  getAgentRun,
   getAgentSession,
   insertAgentRun,
   setAgentRunPid,
@@ -30,7 +30,6 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  resetAgentRecoveryForTesting();
   resetDbForTesting();
 });
 
@@ -114,4 +113,32 @@ describe("recoverStuckAgentRuns", () => {
       proc.kill();
     }
   });
+});
+
+it("reconnects to two detached workers and reads their persisted progress and result", async () => {
+  const ids = ["worker-one", "worker-two"];
+  const workers = ids.map((id) => {
+    const docPath = join(tempHome, id + ".md");
+    const sessionId = ensureAgentSessionId(docPath);
+    tryMarkAgentRunning(docPath, id);
+    const progress = line({ type: "item.completed", item: { type: "agent_message", text: "第一段" } });
+    const complete = line({ type: "turn.completed", usage: { output_tokens: 5 } });
+    insertAgentRun({ id, docPath, sessionId, workspacePath: null,
+      command: ["sh", "-c", `printf '%s\n' "$1"; sleep 1; printf '%s\n' "$2"`, "_", progress, complete] });
+    const worker = Bun.spawn([process.execPath, new URL("../../src/agent-worker.ts", import.meta.url).pathname, id, "codex"], {
+      detached: true, stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, MDV_DATA_DIR: tempHome },
+    });
+    setAgentRunPid(id, worker.pid);
+    return worker;
+  });
+  resetDbForTesting();
+  expect(recoverStuckAgentRuns().reattached).toBe(2);
+  await Promise.all(workers.map(async (worker) => {
+    const stderr = await new Response(worker.stderr).text();
+    if (await worker.exited) throw new Error(stderr);
+  }));
+  for (const id of ids) {
+    expect(getAgentRun(id)).toMatchObject({ status: "success", usage: { outputTokens: 5 } });
+    expect(getAgentRun(id)?.transcript.some((message) => message.text === "第一段")).toBe(true);
+  }
 });

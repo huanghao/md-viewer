@@ -2,6 +2,7 @@ import { state } from './state';
 import {
   fetchAgentSession,
   fetchAgentActivity,
+  fetchAgentRunState,
   fetchRunsBySession,
   fetchDocumentAgentSessions,
   linkAgentSession,
@@ -96,10 +97,36 @@ function refreshLocalConversation(): void {
   if (docPath && localBackend && !running && !loading) void reloadConversation(docPath);
 }
 
+let runPoll: ReturnType<typeof setInterval> | undefined;
+let activityPoll: ReturnType<typeof setInterval> | undefined;
+let pollingRun = false;
+
+async function pollCurrentRun(): Promise<void> {
+  const { runId, docPath } = S();
+  if (!runId || !docPath || pollingRun) return;
+  pollingRun = true;
+  try {
+    const snapshot = await fetchAgentRunState(runId);
+    if (S().runId !== runId || S().docPath !== docPath) return;
+    if (snapshot.status === 'running') {
+      if (snapshot.transcript?.length && JSON.stringify(snapshot.transcript) !== JSON.stringify(S().live)) {
+        agentStore.dispatch({ type: 'runSnapshot', transcript: snapshot.transcript });
+      }
+    } else if (snapshot.status === 'success' || snapshot.status === 'error') {
+      handleAgentRunStatusEvent({ runId, docPath, status: snapshot.status });
+    }
+  } catch { /* 服务重启期间继续用已显示的内容，下次心跳恢复 */ }
+  finally { pollingRun = false; }
+}
+
 export function initAgentRunner(): void {
   window.removeEventListener('focus', refreshLocalConversation);
   window.addEventListener('focus', refreshLocalConversation);
   void refreshAgentActivity();
+  clearInterval(runPoll);
+  clearInterval(activityPoll);
+  runPoll = setInterval(() => void pollCurrentRun(), 1000);
+  activityPoll = setInterval(() => void refreshAgentActivity(), 4000);
   mountAgentViews({
     onNewSession: createNewAgentSession,
     onLinkSession: linkAgentSessionById,
@@ -120,6 +147,12 @@ export function initAgentRunner(): void {
   });
 }
 
+export function stopAgentPolling(): void {
+  clearInterval(runPoll);
+  clearInterval(activityPoll);
+  window.removeEventListener('focus', refreshLocalConversation);
+}
+
 // ==================== SSE ====================
 
 export function handleAgentProgressEvent(data: { runId: string; docPath: string; event: any }): void {
@@ -129,7 +162,11 @@ export function handleAgentProgressEvent(data: { runId: string; docPath: string;
 
 export function handleAgentRunStatusEvent(data: { runId: string; docPath: string; status: string; usage?: any }): void {
   void refreshAgentActivity();
-  if (data.status === 'running' || data.runId !== S().runId) return;
+  if (data.status === 'running') {
+    if (data.docPath === S().docPath && !S().running && !S().loading) void reloadConversation(data.docPath);
+    return;
+  }
+  if (data.runId !== S().runId) return;
   // 成功态由 run 分隔条 / 统计条展示；不再额外插入一条“完成”消息，占用一行。
   agentStore.dispatch({ type: 'runFinished', ok: data.status === 'success', now: Date.now() });
   // agent 处理批注会通过 CLI 往库里写回复，运行结束后刷新当前文档的评论

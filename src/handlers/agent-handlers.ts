@@ -1,3 +1,5 @@
+import { fileURLToPath } from "url";
+import { getDataDir } from "../config.ts";
 import { dirname, resolve } from "path";
 import { homedir } from "os";
 import { randomUUID } from "crypto";
@@ -12,6 +14,8 @@ import {
   createDocumentAgentSession,
   countRunningAgentDocuments,
   getAgentSession,
+  getAgentRun,
+  checkpointAgentRun,
   getAgentSessionContext,
   getAgentSessionOrigin,
   listRecentDocumentSessions,
@@ -163,20 +167,23 @@ export async function handleStartAgentRun(c: Context) {
   }
   insertAgentRun({ id: runId, docPath, sessionId, workspacePath, command: argv });
 
-  let proc: Bun.Subprocess<"ignore", "pipe", "pipe">;
+  checkpointAgentRun(runId, [{ kind: "user", text: customPrompt, timestamp: Date.now() }]);
   try {
-    proc = Bun.spawn(argv, { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const workerArgs = import.meta.path.includes("$bunfs")
+      ? [process.execPath, "--internal-agent-worker", runId, backendName]
+      : [process.execPath, fileURLToPath(new URL("../agent-worker.ts", import.meta.url)), runId, backendName];
+    const worker = Bun.spawn(workerArgs, {
+      cwd, detached: true, stdio: ["ignore", "ignore", "ignore"],
+      env: { ...process.env, MDV_DATA_DIR: resolve(getDataDir()) },
+    });
+    setAgentRunPid(runId, worker.pid);
+    worker.unref();
   } catch (error: any) {
-    finishAgentRun(runId, { status: "error", error: error?.message || "启动 Agent 进程失败" });
+    finishAgentRun(runId, { status: "error", error: error?.message || "启动 Agent 工作进程失败" });
     markAgentIdle(docPath);
-    return c.json({ error: error?.message || "启动 Agent 进程失败" }, 500);
+    return c.json({ error: error?.message || "启动 Agent 工作进程失败" }, 500);
   }
-
-  setAgentRunPid(runId, proc.pid);
   broadcastEvent({ type: "agent-run-status", runId, docPath, status: "running" });
-  const ctx = { runId, docPath, sessionId, initialPrompt: customPrompt };
-  if (backendName === "pi") void streamPiAgentRun(proc, ctx);
-  else void streamAgentRun(proc, ctx, backendName === "codex");
 
   return c.json({ success: true, runId, sessionId, resumed: isResume, command: backendName === "pi" || backendName === "codex" ? argv : argv.slice(0, argv.indexOf("-p")), backend: backendName });
 }
@@ -262,7 +269,7 @@ export function codexEventAsStreamJson(line: string): string | null {
   return null;
 }
 
-async function streamAgentRun(
+export async function streamAgentRun(
   proc: Bun.Subprocess<"ignore", "pipe", "pipe">,
   ctx: { runId: string; docPath: string; sessionId: string; initialPrompt: string },
   codex = false,
@@ -276,6 +283,7 @@ async function streamAgentRun(
   let buffer = "";
   try {
     for await (const chunk of proc.stdout as any as AsyncIterable<Uint8Array>) {
+      const previousLength = transcript.length;
       buffer += decoder.decode(chunk, { stream: true });
       let idx: number;
       while ((idx = buffer.indexOf("\n")) >= 0) {
@@ -285,6 +293,7 @@ async function streamAgentRun(
         const eventLine = codex ? codexEventAsStreamJson(line) : line;
         if (eventLine && !finalized) finalized = handleAgentEventLine(eventLine, runId, docPath, sessionId, transcript);
       }
+      if (!finalized && transcript.length !== previousLength) checkpointAgentRun(runId, transcript);
     }
   } catch (error: any) {
     log(`⚠️ agent run ${runId} stdout 读取失败: ${error?.message || error}`);
@@ -304,7 +313,7 @@ async function streamAgentRun(
   }
 }
 
-async function streamPiAgentRun(
+export async function streamPiAgentRun(
   proc: Bun.Subprocess<"ignore", "pipe", "pipe">,
   ctx: { runId: string; docPath: string; sessionId: string; initialPrompt: string }
 ) {
@@ -319,10 +328,12 @@ async function streamPiAgentRun(
     broadcastEvent({ type: "agent-run-status", runId, docPath, status: result.status, usage: result.usage });
   };
 
+  const stderr = new Response(proc.stderr).text().catch(() => "");
   const decoder = new TextDecoder();
   let buffer = "";
   try {
     for await (const chunk of proc.stdout as any as AsyncIterable<Uint8Array>) {
+      const previousLength = transcript.length;
       buffer += decoder.decode(chunk, { stream: true });
       let idx: number;
       while ((idx = buffer.indexOf("\n")) >= 0) {
@@ -335,6 +346,7 @@ async function streamPiAgentRun(
           broadcastEvent({ type: "agent-progress", runId, docPath, event: evt });
         });
       }
+      if (!finalized && transcript.length !== previousLength) checkpointAgentRun(runId, transcript);
     }
   } catch (error: any) {
     log(`⚠️ pi run ${runId} stdout 读取失败: ${error?.message || error}`);
@@ -343,7 +355,7 @@ async function streamPiAgentRun(
   const exitCode = await proc.exited;
 
   if (!finalized) {
-    const stderrText = await new Response(proc.stderr).text().catch(() => "");
+    const stderrText = await stderr;
     const status = exitCode === 0 ? "success" : "error";
     const error = exitCode === 0 ? undefined : (stderrText || `退出码 ${exitCode}`);
     if (error) transcript.push({ kind: "error", text: error, timestamp: Date.now() });
@@ -408,6 +420,15 @@ export function handleAgentEventLine(line: string, runId: string, docPath: strin
   markAgentIdle(docPath);
   broadcastEvent({ type: "agent-run-status", runId, docPath, status, usage });
   return true;
+}
+
+export function handleGetAgentRunState(c: Context) {
+  const runId = c.req.query("runId");
+  if (!runId) return c.json({ error: "缺少 runId 参数" }, 400);
+  const run = getAgentRun(runId);
+  if (!run) return c.json({ error: "运行记录不存在" }, 404);
+  c.header("Cache-Control", "no-store");
+  return c.json({ status: run.status, transcript: run.transcript });
 }
 
 export function handleGetAgentActivity(c: Context) {

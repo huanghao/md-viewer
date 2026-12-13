@@ -28,6 +28,7 @@ export function getDb(): Database {
   db = new Database(dbPath);
 
   db.exec(`
+    PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
     CREATE TABLE IF NOT EXISTS annotations (

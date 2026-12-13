@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { frontendSourceVersion } from "../frontend-version.ts";
 import { serveStatic } from "../static.ts";
 
 const FAVICON_SVG = `<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
@@ -7,6 +8,12 @@ const FAVICON_SVG = `<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http
 </svg>`;
 
 export function registerStaticRoutes(app: Hono): void {
+  app.get("/api/frontend-version", (c) => {
+    c.header("Cache-Control", "no-store");
+    const built = serveStatic("client.js")?.match(/^(?:"use strict";)?globalThis\.__mdvFrontendVersion="([a-f0-9]+)"/)?.[1] ?? null;
+    return c.json({ source: frontendSourceVersion() ?? built, built });
+  });
+
   app.get("/", (c) => {
     c.header("Cache-Control", "no-cache, no-store, must-revalidate");
     c.header("Pragma", "no-cache");

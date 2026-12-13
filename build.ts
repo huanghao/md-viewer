@@ -2,6 +2,7 @@
 import * as esbuild from 'esbuild';
 import * as fs from 'fs';
 import * as path from 'path';
+import { frontendSourceVersion } from './src/frontend-version';
 import { execFileSync } from 'child_process';
 
 const watch = process.argv.includes('--watch');
@@ -11,6 +12,13 @@ const watch = process.argv.includes('--watch');
 const tailwindPlugin: esbuild.Plugin = {
   name: 'tailwind-append',
   setup(build) {
+    let version: string | null;
+    build.onStart(() => { version = frontendSourceVersion(); });
+    build.onLoad({ filter: /[/\\]src[/\\]client[/\\]main\.ts$/ }, (args) => ({
+      contents: fs.readFileSync(args.path, 'utf8'),
+      loader: 'ts',
+      watchFiles: ['public/index.html', 'src/client/annotation-marks.css'].map((file) => path.resolve(file)),
+    }));
     build.onEnd((result) => {
       if (result.errors.length > 0) return;
       const tmp = path.join('dist', 'tailwind.tmp.css');
@@ -21,6 +29,14 @@ const tailwindPlugin: esbuild.Plugin = {
       );
       fs.appendFileSync(path.join('dist', 'client.css'), '\n' + fs.readFileSync(tmp, 'utf8'));
       fs.rmSync(tmp);
+      fs.copyFileSync('src/client/annotation-marks.css', 'dist/annotation-marks.css');
+      if (version) {
+        const file = path.join('dist', 'client.js');
+        const bundle = fs.readFileSync(file, 'utf8');
+        const temp = file + '.versioned';
+        fs.writeFileSync(temp, `"use strict";globalThis.__mdvFrontendVersion="${version}";\n${bundle}`);
+        fs.renameSync(temp, file);
+      }
     });
   },
 };
@@ -44,14 +60,6 @@ async function build() {
     if (!fs.existsSync('dist')) {
       fs.mkdirSync('dist', { recursive: true });
     }
-
-    // 独立拷贝，不走 esbuild CSS bundle：这个文件要单独作为一个可被
-    // Shadow DOM 内 <link> 引用的小样式文件，不能被合并进 client.css
-    // （否则 shadow root 里会连带引入 app 全局样式）。
-    fs.copyFileSync(
-      path.join('src/client/annotation-marks.css'),
-      path.join('dist/annotation-marks.css')
-    );
 
     if (watch) {
       const ctx = await esbuild.context(buildOptions);

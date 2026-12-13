@@ -63,6 +63,8 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
 
   const current = sessions.find((s) => s.sessionId === currentId);
   const label = (session: (typeof sessions)[number]) => formatSessionLabel(session, names[session.sessionId]?.trim());
+  const currentName = (currentId && names[currentId]?.trim())
+    || (current && formatSessionLabel(current)) || path?.split('/').pop() || '会话';
   const title = loading ? '加载会话…' : currentId
     ? `${association === 'auto' ? '自动关联' : '当前会话'} · ${current ? label(current) : path?.split('/').pop() ?? '文档'}`
     : '未匹配到会话';
@@ -100,12 +102,8 @@ export function SessionBar({ onNewSession, onLinkSession, onRefreshSessions }: S
           setOpen(!open);
         }}
       >
-        {currentId
-          ? <code className="agent-session-id">{currentId.slice(0, 8)}</code>
-          : <span className="agent-session-title">{title}</span>}
-        <svg className="agent-session-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
-          <path d="m3 5 3 3 3-3" fill="none" stroke="currentColor" />
-        </svg>
+        <span className="agent-session-title">{currentId ? currentName : title}</span>
+        {currentId && <code className="agent-session-id">{currentId.slice(0, 8)}</code>}
       </button>
       {open && (
         <div className="agent-toolbar-popover agent-session-popover" id="agentSessionMenu" ref={menu}>

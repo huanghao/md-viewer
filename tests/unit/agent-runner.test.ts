@@ -281,7 +281,7 @@ describe('agent-runner 会话菜单', () => {
     field.value = '编辑笔记';
     menu().querySelector<HTMLButtonElement>('[aria-label="保存会话名称"]')!.click();
     await flush();
-    expect(q('agentSessionMenuButton').title).toContain('编辑笔记');
+    expect(q('agentSessionMenuButton').textContent).toBe('编辑笔记s1abcdef');
     const carry = [...menu().querySelectorAll('button')].find((button) => button.textContent === '带最近片段新建')!;
     carry.click();
     await flush();

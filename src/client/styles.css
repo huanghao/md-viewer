@@ -2576,7 +2576,7 @@
       box-shadow: inset 0 -1px currentColor;
     }
     .annotation-layout-tabs .annotation-tab {
-      padding-inline: 5px;
+      padding-inline: 4px;
       white-space: nowrap;
     }
     .agent-activity { white-space: nowrap; }
@@ -2597,14 +2597,14 @@
     .annotation-tab-actions {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
+      gap: 0;
       padding: 0 2px;
       flex-shrink: 0;
     }
     .annotation-tab-actions-group {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
+      gap: 0;
     }
     .annotation-tab {
       flex: 1;
@@ -2711,7 +2711,7 @@
     #agentSessionMenuButton {
       height: 25px;
       justify-content: space-between;
-      padding-inline: 5px;
+      padding-inline: 4px;
       border-color: transparent;
       background: transparent;
     }
@@ -2983,7 +2983,6 @@
       flex-direction: column;
       gap: 4px;
       padding: 8px 10px;
-      border-top: 1px solid var(--color-border-subtle);
       flex-shrink: 0;
     }
     /* 划词「加入 Agent 托盘」攒出来的选段，发送时拼进 prompt（见 agent-tray.ts）。
@@ -3122,26 +3121,14 @@
       position: relative;
     }
     .agent-chat-input-resizer {
-      height: 8px;
-      margin: -4px 0 -2px;
-      cursor: ns-resize;
-      position: relative;
-      z-index: 1;
+      height: 7px;
+      margin: -4px -10px -3px;
+      cursor: row-resize;
       flex-shrink: 0;
+      background: linear-gradient(var(--color-border-subtle), var(--color-border-subtle)) center / 100% 1px no-repeat;
     }
-    .agent-chat-input-resizer::after {
-      content: '';
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      width: 32px;
-      height: 3px;
-      border-radius: var(--radius-xs);
-      background: var(--color-border);
-    }
-    .agent-chat-input-resizer:hover::after {
-      background: var(--color-accent);
+    .agent-chat-input-resizer:hover {
+      background-image: linear-gradient(var(--color-accent), var(--color-accent));
     }
     .agent-chat-send-btn {
       margin-inline-start: auto;
@@ -4368,8 +4355,8 @@
       gap: 5px;
     }
     .agent-session-control .agent-session-title { flex: 1; min-width: 0; }
-    .agent-session-chevron, .agent-session-id, .agent-session-item .agent-session-meta { flex-shrink: 0; }
-    .agent-session-chevron, .agent-session-id { color: var(--color-text-muted); }
+    .agent-session-id, .agent-session-item .agent-session-meta { flex-shrink: 0; }
+    .agent-session-id { color: var(--color-text-muted); }
     .agent-session-id { font-size: var(--text-xs); }
     .agent-session-meta { font-size: var(--text-xs); color: var(--color-text-muted); }
     .agent-session-actions button {

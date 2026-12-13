@@ -368,6 +368,7 @@ describe('agent-runner 运行中重连与实时事件', () => {
     expect(q('agentChatMessages').textContent).toContain('重新连接到运行中的任务');
     expect((q('agentChatSendBtn') as HTMLButtonElement).disabled).toBe(true);
     expect(q('agentChatSendBtn').classList.contains('is-running')).toBe(true);
+    expect(q('agentChatSendBtn').querySelector('.agent-run-elapsed')?.textContent).toMatch(/\d+s$/);
     expect(q('agentChatStatus').title).toContain('当前会话运行中');
     // 运行中的 run 不重复出现在历史里
     expect(q('agentChatMessages').querySelectorAll('.agent-run-divider').length).toBe(0);

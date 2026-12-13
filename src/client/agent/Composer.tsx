@@ -6,6 +6,7 @@ import { isSubmitKey } from '../utils/input-keys';
 import { submitRun } from './actions';
 import { useAgentState } from './useAgentState';
 import { AGENT_ENGINES } from './engines';
+import { RunElapsed } from './StatusLine';
 import { useEngine } from './useEngine';
 import { fetchCodexModels } from '../api/agent';
 
@@ -34,7 +35,9 @@ function Chip({ kind, label, command }: { kind: string; label: string; command?:
 
 export function Composer() {
   const docPath = useAgentState((s) => s.docPath);
-  const running = useAgentState((s) => s.running || s.loading);
+  const active = useAgentState((s) => s.running);
+  const loading = useAgentState((s) => s.loading);
+  const running = active || loading;
   const localBackend = useAgentState((s) => s.localBackend);
   const localModel = useAgentState((s) => s.localModel);
   const localProvider = useAgentState((s) => s.localProvider);
@@ -226,14 +229,14 @@ export function Composer() {
           </span>
         </div>}
         <button
-          className={`agent-chat-send-btn${running ? ' is-running' : ''}`}
+          className={`agent-chat-send-btn${active ? ' is-running' : ''}`}
           id="agentChatSendBtn"
-          title="发送"
-          aria-label="发送"
+          title={active ? "Agent 运行中" : "发送"}
+          aria-label={active ? "Agent 运行中" : "发送"}
           disabled={running || !docPath}
           onClick={() => void submit()}
         >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M1.8 2.2a.6.6 0 01.7-.1l11.5 5.4a.6.6 0 010 1l-11.5 5.4a.6.6 0 01-.85-.7l1.7-4.7a.3.3 0 01.28-.2h5.2a.3.3 0 000-.6h-5.2a.3.3 0 01-.28-.2l-1.7-4.7a.6.6 0 01.15-.6z" /></svg>
+          {active ? <RunElapsed /> : <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M1.8 2.2a.6.6 0 01.7-.1l11.5 5.4a.6.6 0 010 1l-11.5 5.4a.6.6 0 01-.85-.7l1.7-4.7a.3.3 0 01.28-.2h5.2a.3.3 0 000-.6h-5.2a.3.3 0 01-.28-.2l-1.7-4.7a.6.6 0 01.15-.6z" /></svg>}
         </button>
       </div>
       {localBackend === 'codex' && catalogError && <span className="agent-session-meta" role="status">{catalogError}</span>}

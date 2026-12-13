@@ -7,6 +7,8 @@ import { panelLayoutStore } from './panel-layout-store';
 export function PanelLayout() {
   const { layout, tab, count } = useSyncExternalStore(panelLayoutStore.subscribe, panelLayoutStore.getState);
   const root = useRef<HTMLDivElement>(null);
+  const commentsHost = document.getElementById('annotationCommentsTitle');
+  const agentHost = document.getElementById('annotationAgentTitle');
   const toggleHost = document.getElementById('annotationLayoutToggle');
   const tabs = layout === 'tabs';
 
@@ -21,25 +23,18 @@ export function PanelLayout() {
     else syncAnnotationScrollWithContent();
   }, [layout, tab, tabs]);
 
-  const label = <>评论{count > 0 && <span className="annotation-tab-count">({count})</span>}</>;
+  const commentsLabel = <>评论{count > 0 && <span className="annotation-tab-count">({count})</span>}</>;
 
   return (
-    <div className="annotation-layout-controls" ref={root}>
-      <div className="annotation-layout-tabs">
-        {tabs ? (
-          <>
-            <button type="button" aria-pressed={tab === 'comments'} aria-controls="annotationList"
-              onClick={() => panelLayoutStore.setTab('comments')}>{label}</button>
-            <button type="button" aria-pressed={tab === 'agent'} aria-controls="annotationAgentTab"
-              onClick={() => panelLayoutStore.setTab('agent')}><StatusLine /></button>
-          </>
-        ) : (
-          <>
-            <span className="annotation-tab">{label}</span>
-            <span className="annotation-tab"><StatusLine /></span>
-          </>
-        )}
-      </div>
+    <div ref={root} hidden>
+      {commentsHost && createPortal(tabs ? (
+        <button type="button" className="annotation-layout-tab" aria-pressed={tab === 'comments'} aria-controls="annotationList"
+          onClick={() => panelLayoutStore.setTab('comments')}>{commentsLabel}</button>
+      ) : <span className="annotation-toolbar-label">{commentsLabel}</span>, commentsHost)}
+      {agentHost && createPortal(tabs ? (
+        <button type="button" className="annotation-layout-tab" aria-pressed={tab === 'agent'} aria-controls="annotationAgentTab"
+          onClick={() => panelLayoutStore.setTab('agent')}><StatusLine /></button>
+      ) : <span className="annotation-toolbar-label"><StatusLine /></span>, agentHost)}
       {toggleHost && createPortal(
         <button type="button" className="annotation-icon-btn annotation-layout-toggle"
           title={tabs ? '切换到上下布局' : '切换到双标签布局'}

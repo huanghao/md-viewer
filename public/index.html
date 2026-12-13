@@ -82,9 +82,9 @@
     <!-- 评论侧边栏 -->
     <aside class="annotation-sidebar" id="annotationSidebar">
       <div class="annotation-tabs" id="annotationTabs">
-        <div id="annotationLayoutControls"></div>
-        <div id="agentChatHeader"></div>
-        <div class="annotation-tab-actions">
+        <div id="annotationLayoutControls" hidden></div>
+        <div class="annotation-toolbar-group" id="annotationCommentsGroup">
+          <div id="annotationCommentsTitle"></div>
           <div class="annotation-tab-actions-group" id="annotationCommentsActions">
             <button class="annotation-icon-btn" id="annotationResolveAllBtn" title="全部解决" aria-label="全部解决">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 100 12A6 6 0 008 2zm0 1.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zM6.9 10.3L4.9 8.3l.8-.8 1.2 1.2 3.2-3.2.8.8z"/></svg>
@@ -96,6 +96,12 @@
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12L9.5 8v4.5l-3-1.5V8z"/></svg>
             </button>
           </div>
+        </div>
+        <div class="annotation-toolbar-group" id="annotationAgentGroup">
+          <div id="annotationAgentTitle"></div>
+          <div id="agentChatHeader"></div>
+        </div>
+        <div class="annotation-tab-actions" id="annotationViewActions">
           <div id="annotationLayoutToggle"></div>
           <button class="annotation-icon-btn" id="annotationSidebarClose" title="收起评论" aria-label="收起评论">
             <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="fill:none"><rect x="2" y="2.5" width="12" height="11" rx="1.5" fill="none"/><path d="M10 2.5v11"/></svg>

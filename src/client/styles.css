@@ -2551,73 +2551,65 @@
       display: flex;
       flex-shrink: 0;
       align-items: center;
+      gap: 2px;
+      padding-inline: 2px;
       border-bottom: 1px solid var(--color-border);
       background: var(--color-bg-subtle);
       position: relative;
     }
-    #annotationLayoutControls {
-      flex: 0 0 auto;
+    #annotationLayoutControls[hidden] { display: none; }
+    .annotation-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
       min-width: 0;
     }
-    .annotation-layout-controls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .annotation-layout-tabs {
-      display: flex;
-      align-items: center;
-    }
-    .annotation-layout-tabs button {
+    #annotationCommentsGroup { flex: 0 0 auto; }
+    #annotationAgentGroup { flex: 0 1 auto; }
+    #annotationCommentsTitle, #annotationAgentTitle { display: flex; align-items: center; min-width: 0; }
+    .annotation-layout-tab {
       border: 0;
       background: transparent;
       color: var(--color-text-secondary);
       font: inherit;
       font-size: var(--text-xs);
       cursor: pointer;
-      padding: 5px 6px;
+      padding: 5px 4px;
       white-space: nowrap;
     }
-    .annotation-layout-tabs button[aria-pressed="true"] {
+    .annotation-layout-tab[aria-pressed="true"] {
       color: var(--color-accent);
       box-shadow: inset 0 -1px currentColor;
     }
-    .annotation-layout-tabs .annotation-tab {
-      padding-inline: 4px;
+    .annotation-toolbar-label {
+      padding-inline: 3px;
+      font-size: var(--text-xs);
       white-space: nowrap;
     }
     .agent-activity { white-space: nowrap; }
     .agent-activity.is-running { color: var(--color-accent); }
+    .agent-activity-scope { margin-left: 4px; color: var(--color-text-muted); font-size: var(--text-2xs); }
+    .agent-activity.is-running .agent-activity-scope { color: currentColor; }
     #annotationLayoutToggle { display: flex; }
-    .annotation-tabs .annotation-icon-btn { width: 24px; height: 26px; }
+    .annotation-tabs .annotation-icon-btn { width: 22px; height: 26px; }
     .annotation-tabs .annotation-icon-btn svg { width: 15px; height: 15px; }
+    #annotationCommentsActions { display: flex; align-items: center; gap: 0; }
+    #annotationViewActions { display: flex; align-items: center; gap: 0; margin-left: auto; flex: 0 0 auto; }
     .annotation-sidebar[data-panel-layout="tabs"] #annotationAgentSplit,
     .annotation-sidebar[data-panel-layout="tabs"][data-panel-tab="comments"] #annotationAgentTab,
     .annotation-sidebar[data-panel-layout="tabs"][data-panel-tab="agent"] #annotationList,
-    .annotation-sidebar[data-panel-layout="tabs"][data-panel-tab="agent"] #annotationCommentsActions {
+    .annotation-sidebar[data-panel-layout="tabs"][data-panel-tab="agent"] #annotationCommentsActions,
+    .annotation-sidebar[data-panel-layout="tabs"][data-panel-tab="comments"] #agentChatHeader {
       display: none;
     }
     .annotation-sidebar[data-panel-layout="tabs"] #annotationList,
     .annotation-sidebar[data-panel-layout="tabs"] #annotationAgentTab {
       flex: 1 1 0;
     }
-    .annotation-tab-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 0;
-      padding: 0 2px;
-      flex-shrink: 0;
-    }
     .annotation-tab-actions-group {
       display: inline-flex;
       align-items: center;
       gap: 0;
-    }
-    .annotation-tab {
-      flex: 1;
-      padding: 4px 10px;
-      font-size: var(--text-sm);
-      color: var(--color-text-secondary);
     }
     .annotation-tab-count {
       margin-left: 3px;
@@ -2714,7 +2706,7 @@
       flex: var(--agent-flex, 60) 1 0;
       min-height: 0;
     }
-    #agentChatHeader { flex: 1; min-width: 0; }
+    #agentChatHeader { flex: 0 1 105px; min-width: 78px; max-width: 105px; }
     #agentSessionMenuButton {
       height: 25px;
       justify-content: space-between;
@@ -4361,6 +4353,7 @@
     .agent-session-trigger-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
     .agent-session-trigger-row .agent-toolbar-pill { flex: 1; width: auto; min-width: 0; }
     .agent-session-new { border-color: transparent; background: transparent; color: var(--color-text-secondary); }
+    .agent-session-trigger-row .agent-session-new { width: 22px; flex-basis: 22px; }
     .agent-session-new:disabled { opacity: .4; cursor: default; }
     .agent-session-new:disabled:hover { background: transparent; }
     .agent-session-actions { display: flex; gap: 6px; margin-bottom: 4px; }

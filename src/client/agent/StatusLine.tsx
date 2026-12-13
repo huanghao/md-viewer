@@ -7,9 +7,24 @@ import { useAgentState } from './useAgentState';
 export function StatusLine() {
   const { runningDocuments } = useSyncExternalStore(panelLayoutStore.subscribe, panelLayoutStore.getState);
   const running = useAgentState((s) => s.running);
-  const current = running ? ' · 当前会话运行中' : '';
-  return <span id="agentChatStatus" className={running ? 'agent-activity is-running' : 'agent-activity'}
-    title={`MDV 有 ${runningDocuments} 个文档运行中${current}`}>Agent{runningDocuments > 0 && <span className="annotation-tab-count">({runningDocuments})</span>}</span>;
+  const docPath = useAgentState((s) => s.docPath);
+  const runningDocPath = useAgentState((s) => s.runningDocPath);
+  const currentDocRunning = running && !!runningDocPath && runningDocPath === docPath;
+  const otherDocRunning = running && !!runningDocPath && runningDocPath !== docPath;
+  const scope = currentDocRunning ? '本页运行'
+    : otherDocRunning ? '别处运行'
+      : running ? '运行位置未知'
+        : runningDocuments > 0 ? '会话空闲' : '';
+  const owner = otherDocRunning ? runningDocPath?.split(/[\\/]/).filter(Boolean).at(-1) : undefined;
+  const title = [
+    `MDV 有 ${runningDocuments} 个文档运行中`,
+    currentDocRunning ? '当前文档正在运行此会话' : undefined,
+    owner ? `此会话正在另一文档运行：${owner}` : undefined,
+    !running && runningDocuments > 0 ? '当前会话空闲' : undefined,
+  ].filter(Boolean).join(' · ');
+  return <span id="agentChatStatus" className={`agent-activity${currentDocRunning ? ' is-running' : ''}`}
+    title={title}>Agent{runningDocuments > 0 && <span className="annotation-tab-count">({runningDocuments})</span>}
+    {scope && <span className="agent-activity-scope">{scope}</span>}</span>;
 }
 
 export function RunElapsed() {

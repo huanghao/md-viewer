@@ -1734,7 +1734,7 @@
     /* 列表 diff：变化的条目（嵌套的未变子条目还原底色） */
     li.diff-item-changed {
       background: var(--color-warning-bg);
-      box-shadow: -14px 0 0 var(--color-warning-bg), -17px 0 0 #e6a817;
+      box-shadow: -14px 0 0 var(--color-warning-bg), -17px 0 0 var(--color-warning);
     }
     li.diff-item-changed li:not(.diff-item-changed) {
       background: var(--color-surface);
@@ -1745,7 +1745,7 @@
     .diff-code-line { display: block; }
     .diff-code-line-changed {
       background: var(--color-warning-bg);
-      box-shadow: -8px 0 0 var(--color-warning-bg), -11px 0 0 #e6a817;
+      box-shadow: -8px 0 0 var(--color-warning-bg), -11px 0 0 var(--color-warning);
     }
 
     /* 词级 diff：段落/条目内新增或修改的文字 */
@@ -1769,7 +1769,7 @@
     }
     tr.diff-row-changed > td:first-child,
     tr.diff-row-changed > th:first-child {
-      box-shadow: inset 3px 0 0 #e6a817;
+      box-shadow: inset 3px 0 0 var(--color-warning);
     }
 
     /* group 内的 equal 上下文行 */
@@ -4235,11 +4235,11 @@
     .quick-add-btn.quick-prompt { color: var(--color-text-secondary); }
 
     /* ── Copy menu ── */
-    .annotation-copy-menu { position: fixed; background: #1c1917; border-radius: var(--radius-lg); padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: calc(var(--z-quick-add) + 1); min-width: 180px; }
+    .annotation-copy-menu { position: fixed; background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: calc(var(--z-quick-add) + 1); min-width: 180px; }
     .annotation-copy-menu.hidden { display: none; }
-    .annotation-copy-menu-item { padding: 7px 10px; color: #e7e5e4; font-size: 12px; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 7px; }
-    .annotation-copy-menu-item:hover { background: rgba(255,255,255,0.1); }
-    .annotation-copy-menu-item svg { width: 12px; height: 12px; color: #a8a29e; flex-shrink: 0; }
+    .annotation-copy-menu-item { padding: 7px 10px; color: var(--color-text-primary); font-size: var(--text-sm); border-radius: var(--radius-md); cursor: pointer; display: flex; align-items: center; gap: 7px; }
+    .annotation-copy-menu-item:hover { background: var(--color-bg-subtle); }
+    .annotation-copy-menu-item svg { width: 12px; height: 12px; color: var(--color-text-muted); flex-shrink: 0; }
 
     /* ── Quick Open ── */
     .quick-open-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.25); display: flex; align-items: flex-start; justify-content: center; padding-top: 72px; z-index: 9000; }

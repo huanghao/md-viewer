@@ -177,10 +177,17 @@ let _agentActivatedPath: string | null = null;
 // 当前渲染的 filePath，供事件委托读取
 let _listFilePath: string | null = null;
 
+function setAnnotationFilterOpen(open: boolean): void {
+  const { filterMenu, filterToggle } = getElements();
+  filterMenu?.classList.toggle('hidden', !open);
+  filterToggle?.setAttribute('aria-expanded', String(open));
+}
+
 export function dismissAnnotationPopupByEscape(): boolean {
   const el = getElements();
   if (el.filterMenu && !el.filterMenu.classList.contains('hidden')) {
-    el.filterMenu.classList.add('hidden');
+    setAnnotationFilterOpen(false);
+    el.filterToggle?.focus();
     return true;
   }
   if (el.quickAddWrap && !el.quickAddWrap.classList.contains('hidden')) {
@@ -1111,7 +1118,8 @@ export function initAnnotationElements(): void {
       const next = (node as HTMLElement).getAttribute('data-filter') as AnnotationFilter | null;
       if (!next) return;
       state.filter = next;
-      getElements().filterMenu?.classList.add('hidden');
+      setAnnotationFilterOpen(false);
+      getElements().filterToggle?.focus();
       const currentFile = getActiveAnnotationFilePath();
       applyAnnotations();
       renderAnnotationList(currentFile || null);
@@ -1132,7 +1140,7 @@ export function initAnnotationElements(): void {
     event.stopPropagation();
     const menu = getElements().filterMenu;
     if (!menu) return;
-    menu.classList.toggle('hidden');
+    setAnnotationFilterOpen(menu.classList.contains('hidden'));
   });
 
   getElements().densityToggle?.addEventListener('click', () => {
@@ -1254,7 +1262,7 @@ export function initAnnotationElements(): void {
       !els.filterMenu.contains(target) &&
       !((target as HTMLElement).closest('#annotationFilterToggle'))
     ) {
-      els.filterMenu.classList.add('hidden');
+      setAnnotationFilterOpen(false);
     }
 
     if (

@@ -1,3 +1,4 @@
+import { getFrontendVersions } from "../frontend-version-events.ts";
 import type { Context } from "hono";
 import { addClient, broadcastEvent, removeClient } from "../sse.ts";
 
@@ -20,7 +21,7 @@ export function handleEvents(c: Context) {
       client = { controller };
       addClient(client);
 
-      controller.enqueue(encoder.encode(`event: connected\ndata: ${JSON.stringify({})}\n\n`));
+      controller.enqueue(encoder.encode(`event: connected\ndata: ${JSON.stringify(getFrontendVersions())}\n\n`));
       c.req.raw.signal.addEventListener("abort", () => {
         removeClient(client!);
       });

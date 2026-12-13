@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { watchFrontendVersions } from "./frontend-version-events.ts";
 /**
  * MD Viewer Server - Markdown Viewer Server
  * 简单的 HTTP 服务，提供 Markdown 文件浏览功能
@@ -62,6 +63,7 @@ if (import.meta.main) {
   log(`🚀 MD Viewer Server 启动于 http://${HOST}:${PORT}/`);
   log(`📖 使用方法: 在浏览器中打开，然后添加 Markdown/HTML 文件路径`);
 
+  watchFrontendVersions();
   void bootstrapWorkspaceIndexes();
   pruneScanMetrics(30);
   const prunedSessions = pruneOrphanedAgentSessions();

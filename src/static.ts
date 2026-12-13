@@ -19,18 +19,18 @@ function getProdStaticDirs(): string[] {
   return [...new Set(dirs)];
 }
 
-export function serveStatic(file: string): string | null {
-  if (isDev) {
-    const dir = file === 'index.html' ? publicDir : distDir;
-    const filePath = join(dir, file);
-    if (!existsSync(filePath)) return null;
-    return readFileSync(filePath, 'utf-8');
-  }
+export function staticCandidatePaths(file: string): string[] {
+  const dirs = isDev ? [file === 'index.html' ? publicDir : distDir] : getProdStaticDirs();
+  return dirs.map((dir) => join(dir, file));
+}
 
-  // Production: read from static/ beside the current working dir or compiled binary.
-  for (const dir of getProdStaticDirs()) {
-    const filePath = join(dir, file);
-    if (existsSync(filePath)) return readFileSync(filePath, 'utf-8');
+export function serveStatic(file: string): string | null {
+  for (const filePath of staticCandidatePaths(file)) {
+    try {
+      return readFileSync(filePath, 'utf-8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
   return null;
 }

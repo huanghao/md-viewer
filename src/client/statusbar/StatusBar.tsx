@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { statusbarStore, type ConnectionStatus } from './store';
 
 function fmt(ts: number): string {
@@ -17,27 +17,10 @@ const CONNECTION_TEXT: Record<ConnectionStatus, string> = {
 
 /** 状态栏：文件创建时间、字数、SSE 连接状态。 */
 export function StatusBar() {
-  const { charCount, createdAt, gitCreatedAt, connection } = useSyncExternalStore(
+  const { charCount, createdAt, gitCreatedAt, connection, versionNotice } = useSyncExternalStore(
     statusbarStore.subscribe,
     statusbarStore.getState,
   );
-  const [versionNotice, setVersionNotice] = useState('');
-  useEffect(() => {
-    const loaded = (globalThis as { __mdvFrontendVersion?: string }).__mdvFrontendVersion;
-    let active = true;
-    const heartbeat = async () => {
-      try {
-        const response = await fetch('/api/frontend-version', { cache: 'no-store' });
-        if (!response.ok) return;
-        const { source, built } = await response.json();
-        if (active) setVersionNotice(source && loaded !== source
-          ? (built === source ? '前端已更新，刷新页面' : '前端源码已改，等待构建') : '');
-      } catch { /* 断线提示由 SSE 状态负责 */ }
-    };
-    void heartbeat();
-    const timer = setInterval(heartbeat, 5000);
-    return () => { active = false; clearInterval(timer); };
-  }, []);
   // 文件系统创建时间与 git 首次提交时间取较早者
   const ts = createdAt && gitCreatedAt ? Math.min(createdAt, gitCreatedAt) : createdAt ?? gitCreatedAt;
   const dotClass = connection === 'failed' ? 'disconnected' : connection;

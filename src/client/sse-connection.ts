@@ -1,3 +1,4 @@
+import { statusbarStore } from './statusbar/store';
 import type { FileData } from './types';
 import { state, saveState, getSessionFile } from './state';
 import { hydrateExpandedWorkspaces } from './workspace';
@@ -113,7 +114,11 @@ export function connectSSE(isReconnect = false) {
   updateConnectionStatus('connecting');
   const eventSource = new EventSource('/api/events');
 
-  eventSource.addEventListener('connected', async () => {
+  eventSource.addEventListener('frontend-version', (event: MessageEvent) => {
+    statusbarStore.setFrontendVersions(JSON.parse(event.data));
+  });
+  eventSource.addEventListener('connected', async (event: MessageEvent) => {
+    statusbarStore.setFrontendVersions(JSON.parse(event.data));
     void refreshAgentActivity();
     // 连接成功，重置重连计数器
     if (sseRetryCount > 0) {

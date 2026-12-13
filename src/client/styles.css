@@ -2548,6 +2548,7 @@
 
     /* 评论栏标题 */
     .annotation-tabs {
+      container: annotation-toolbar / inline-size;
       display: flex;
       flex-shrink: 0;
       align-items: center;
@@ -2565,7 +2566,8 @@
       min-width: 0;
     }
     #annotationCommentsGroup { flex: 0 0 auto; }
-    #annotationAgentGroup { flex: 0 1 auto; }
+    #annotationAgentGroup { flex: 1 1 0; }
+    #annotationAgentTitle { flex: 0 0 auto; }
     #annotationCommentsTitle, #annotationAgentTitle { display: flex; align-items: center; min-width: 0; }
     .annotation-layout-tab {
       border: 0;
@@ -2706,7 +2708,10 @@
       flex: var(--agent-flex, 60) 1 0;
       min-height: 0;
     }
-    #agentChatHeader { flex: 0 1 105px; min-width: 78px; max-width: 105px; }
+    #agentChatHeader { flex: 1 1 0; min-width: 0; }
+    @container annotation-toolbar (max-width: 420px) {
+      #agentSessionMenuButton .agent-session-id { display: none; }
+    }
     #agentSessionMenuButton {
       height: 25px;
       justify-content: space-between;
